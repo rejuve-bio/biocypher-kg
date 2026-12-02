@@ -91,8 +91,8 @@ class GencodeExonAdapter(Adapter):
         self.taxon_id = taxon_id
         self.dataset = 'gencode_exon'
         self.source = 'GENCODE'
-        # Release from the file name, e.g. gencode.v50.annotation.gtf.gz -> 'v50'.
-        match = re.search(r'gencode\.(v\d+)', str(filepath))
+        # Release from the file name, e.g. gencode.v50.annotation.gtf.gz -> 'v50' (mouse: gencode.vM38... -> 'vM38').
+        match = re.search(r'gencode\.(vM?\d+)', str(filepath))
         self.version = match.group(1) if match else None
         self.source_url = 'https://www.gencodegenes.org/'
 
