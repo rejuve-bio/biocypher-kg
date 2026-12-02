@@ -60,8 +60,14 @@ for ev, el in ET.iterparse(OWL, events=("end",)):
         continue
     m = re.search(r"/" + re.escape(PREFIX) + r"_(\d+)$", about)
     if m and f"{PREFIX}:{m.group(1)}" in wanted:
+        # A class can appear several times (its declaration and nested references to it):
+        # keep the first label seen and stay deprecated once any occurrence says so.
+        curie = f"{PREFIX}:{m.group(1)}"
         lab = el.find(LABEL); dep = el.find(DEPR)
-        found[f"{PREFIX}:{m.group(1)}"] = ((lab.text if lab is not None else ""), (dep is not None and (dep.text or "").strip().lower() == "true"))
+        lab = lab.text if lab is not None and lab.text else ""
+        dep = dep is not None and (dep.text or "").strip().lower() == "true"
+        old_lab, old_dep = found.get(curie, ("", False))
+        found[curie] = (old_lab or lab, old_dep or dep)
     el.clear()
 bad = 0
 for t in sorted(wanted):
