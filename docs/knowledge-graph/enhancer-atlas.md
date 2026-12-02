@@ -3,6 +3,13 @@
 Status (2026-11-24): dmel is verified from the offline lift to the adapter smoke test. Human has been lifted with the gene-id step (hold-out, no remap) its adapter smoke test passed and its 103 ontology targets exist in the OWL files;
 a real build is pending. Facts below were measured in this work; items marked *not verified* were not.
 
+## Glossary
+- **EP file** (`<tissue>_EP.txt`): the enhancer-target gene predictions that EnhancerAtlas 2.0 distributes per tissue/cell type, made with EAGLE (Gao and Qian, PLoS Comput Biol 2019;15:e1007436), which calls them enhancer-gene (EG) interactions. The abbreviation "EP" is not expanded in the sources read for this work; it is read here as enhancer-promoter (each line pairs an enhancer with a gene and the gene's TSS). A line is `chr:start-end_GENE$symbol$gene_chr$TSS$strand<TAB>score`.
+- **EP pair / EP tissue**: one line of an EP file / the tissue named by the file.
+- **`ep_only`**: an enhancer interval listed by EP files but present in no per-tissue BED.
+- **EP-derived node** (with `tissue_in_id`): a node (interval, EP tissue) that exists only because an EP file lists it, not because that tissue's BED does.
+- **BED record**: one enhancer interval of a tissue (per-tissue BED); each one becomes a node and an `active_in` edge.
+
 ## 1. Source and builds
 - Source: EnhancerAtlas 2.0 downloads (http://singlecelldb.com/downloadv2.php): per-tissue enhancer BEDs, enhancer-gene (EP) files, merged BEDs.
 - Builds: human hg19, fly dm3 (Gao and Qian, NAR 2020;48:D58-D64; scEnhancer, NAR 2022;50:D371-D379). BioAS uses GRCh38 and dm6.
@@ -76,5 +83,9 @@ Layout, relative to each species' `input_dir`:
 |---|---|---|
 | `enhancer_atlas/non_lifted/` | Files as published (hg19 / dm3): `bed/<tissue>.bed`, `enhancer_gene/<tissue>_EP.txt`, merged `hs.bed.gz` / `dm.bed.gz` | The downloader (`subdir: non_lifted` in the data source config) |
 | `enhancer_atlas/` | Lifted files the adapter reads: `bed/`, `enhancer_gene/`, `ep_only_nodes.bed`, plus reports (`summary.txt`, `unmapped_*.tsv`, `gene_id_report/`, ...) | `scripts/lift_enhancer_atlas.py` |
+
+The downloader does not run the lift: `make download` only refreshes `non_lifted/`, and the lifted files stay as they are until `lift_enhancer_atlas.py` is run again. Rerun the lift when EnhancerAtlas publishes new files or when the lift inputs change (script version, chain, or the gene annotation used for the gene-id step). The lift needs the UCSC `liftOver` binary and the chains in `<input_dir>/liftover_chains/`: the human chain is fetched by the downloader for dbSUPER, the fly chain (`dm3ToDm6.over.chain.gz`) must be placed there by hand.
+
+To use a lift on another machine, copy the lifted files instead of rerunning it: everything in the lift output except `work/` goes to `<input_dir>/enhancer_atlas/` (for example `rsync -a --exclude work/ <out>/ <host>:<input_dir>/enhancer_atlas/`). `summary.txt` travels with them and records the chain md5 and parameters.
 
 Step-by-step commands, expected counts and validation: [enhancer-atlas-liftover.md](enhancer-atlas-liftover.md).
