@@ -166,6 +166,6 @@ def test_fly_ids_use_flybase_names_and_dm6(tmp_path):
     ids = {n[0] for n in nodes(root, taxon=7227, assembly="dm6")}
     assert ids == {"SO:2L_101_200_dm6_7227_S2", "SO:Unmapped_Scaffold_37_6_50_dm6_7227_S2"}
     es = edges(root, "enhancer_gene", taxon=7227, assembly="dm6")
-    assert {e[0] for e in es} == ids and all(e[1].startswith("ENSEMBL:FBgn") for e in es)
+    assert {e[0] for e in es} == ids and all(e[1].startswith("FlyBase:FBgn") for e in es)
     anatomy = edges(root, "enhancer_anatomy", taxon=7227, assembly="dm6")
     assert len(anatomy) == 2 and {e[1] for e in anatomy} == {"FBbt:00005737"}
