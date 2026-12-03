@@ -77,7 +77,7 @@ THINGS TO KNOW WHEN USING THE DATA
   * tissue_in_id true makes the EP files create their own nodes. Human (lifted data after the gene-id hold-out): 4,546,586 nodes, of which 4,029,881 come from
     the BED records and 516,705 exist only because an EP file lists that interval for that tissue (519,970 before the hold-out). Such a node asserts
     "interval in tissue" only through the EP file name, which the points above show is unreliable for many tissues. Fly: none.
-  * Gene ids are written as they appear in the EP files the adapter is given (ENSEMBL: prefix, also for FlyBase ids); the adapter neither maps nor
+  * Gene ids are written as they appear in the EP files the adapter is given (species specif prefix  as given by Adapter.CURIE_PREFIX[self.taxon_id]); the adapter neither maps nor
     filters them. The input data should therefore carry the ids the graph's gene nodes use: lift_enhancer_atlas.py v1.7 can rewrite old ids with a
     map (GENE_ID_MAP), moves the lines of ids that are not current to enhancer_gene_held/ (not read here), and writes reports in gene_id_report/.
     Fly (lift of 2026-11-24, GENE_ID_COLLISION=dedupe_identical): GENE_IDS = the 24,254 ids of the Ensembl BDGP6.54 GTF; GENE_ID_MAP = 412 mappings
@@ -327,7 +327,7 @@ class EnhancerAtlasAdapter(Adapter):
                         props['taxon_id'] = self.taxon_id
                         self._provenance(props)
                     stats['edges'] += 1
-                    yield self._enhancer_id(chrom, start0, end, tissue), f"ENSEMBL:{gene}", self.label, props
+                    yield self._enhancer_id(chrom, start0, end, tissue), f"{self.CURIE_PREFIX[self.taxon_id]}:{gene}", self.label, props
         log.info("EnhancerAtlas %s enhancer_gene edges: %s", self.assembly, dict(stats))
 
     def _active_in_edges(self, target_type):
