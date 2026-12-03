@@ -1777,10 +1777,17 @@ def filter_enhancer_atlas(input_ea_dir, output_ea_dir, gene_ids, rows_per_tissue
     its node and the kept nodes also give active_in edges. Tissues without an EP file
     (e.g. the fly embryo windows, the only developmental_stage targets) keep their first
     rows_per_tissue_without_ep BED lines, so every active_in edge type is in the sample.
-    ep_only_nodes.bed keeps the referenced intervals. Returns (bed_rows, ep_rows).
+    ep_only_nodes.bed keeps the referenced intervals; it is optional (the adapter reads it
+    only when tissue_in_id is false, and it is empty for fly), so when the input has none an
+    empty one is written. bed/ and enhancer_gene/ are what the adapter reads: both must
+    hold files. Returns (bed_rows, ep_rows).
     """
     ep_in, ep_out = input_ea_dir / "enhancer_gene", output_ea_dir / "enhancer_gene"
     bed_in, bed_out = input_ea_dir / "bed", output_ea_dir / "bed"
+    for folder, pattern in ((bed_in, "*.bed"), (ep_in, "*_EP.txt")):
+        if not any(folder.glob(pattern)):
+            raise FileNotFoundError(f"No {pattern} files in {folder}: the lifted EnhancerAtlas folder is incomplete "
+                                    "(see scripts/lift_enhancer_atlas.py)")
     ep_out.mkdir(parents=True, exist_ok=True)
     bed_out.mkdir(parents=True, exist_ok=True)
 
@@ -1820,11 +1827,13 @@ def filter_enhancer_atlas(input_ea_dir, output_ea_dir, gene_ids, rows_per_tissue
             kept_nodes += len(rows)
 
     ep_only_in = input_ea_dir / "ep_only_nodes.bed"
-    with open(ep_only_in) as fin, open(output_ea_dir / "ep_only_nodes.bed", "w") as fout:
-        for line in fin:
-            parts = line.split("\t", 3)
-            if len(parts) >= 3 and (parts[0], int(parts[1]), int(parts[2])) in all_referenced:
-                fout.write(line)
+    with open(output_ea_dir / "ep_only_nodes.bed", "w") as fout:
+        if ep_only_in.exists():
+            with open(ep_only_in) as fin:
+                for line in fin:
+                    parts = line.split("\t", 3)
+                    if len(parts) >= 3 and (parts[0], int(parts[1]), int(parts[2])) in all_referenced:
+                        fout.write(line)
     return kept_nodes, kept_edge_rows
 
 
@@ -2521,10 +2530,12 @@ def _generate_phase2_shared(species, input_dir, output_dir, cfg, id_sets, record
     record("rna_central_rfam", rfam_kept, empty_ok_reason="no GO annotations for the retained ncRNAs")
 
     # --- enhancer_atlas (hsa, dmel): lifted folder, see scripts/lift_enhancer_atlas.py ---
-    if "enhancer_atlas_ep_only" in local_files_index(species):
-        ea_in = src("enhancer_atlas_ep_only").parent
-        n_nodes, n_edges = filter_enhancer_atlas(ea_in, dst("enhancer_atlas_ep_only").parent, id_sets["gene"])
-        record("enhancer_atlas_ep_only", n_nodes, empty_ok_reason="no EnhancerAtlas regions referencing genes in set")
+    # The folder is found by its summary.txt (written only by the lift); the summary itself is
+    # not copied to the sample, its counts describe the full data.
+    if "enhancer_atlas_lifted" in local_files_index(species):
+        ea_in = src("enhancer_atlas_lifted").parent
+        n_nodes, n_edges = filter_enhancer_atlas(ea_in, dst("enhancer_atlas_lifted"), id_sets["gene"])
+        record("enhancer_atlas_lifted", n_nodes, empty_ok_reason="no EnhancerAtlas regions referencing genes in set")
         logger.info("  [enhancer_atlas] %d BED rows, %d enhancer-gene rows kept", n_nodes, n_edges)
 
 

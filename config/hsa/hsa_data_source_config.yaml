@@ -235,9 +235,11 @@ enhancer_atlas:
     - U2OS
     - VCaP
     - ZR75-30
-  # The lifted folder (not the raw download) is what sample generation reads.
+  # The lifted folder (not the raw download) is what sample generation reads. It is found by
+  # summary.txt, which only lift_enhancer_atlas.py writes: raw hg19/dm3 files (non_lifted/, or
+  # the merged BED of older layouts) never match it.
   local_files:
-    enhancer_atlas_ep_only: {pattern: "enhancer_atlas/ep_only_nodes.bed", stable_name: "enhancer_atlas/ep_only_nodes.bed"}
+    enhancer_atlas_lifted: {pattern: "enhancer_atlas/summary.txt", stable_name: "enhancer_atlas"}
 
 # fabian:  <----::: deleted
 #   name: Fabian

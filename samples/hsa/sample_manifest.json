@@ -231,7 +231,7 @@
       "real_rows": 1015,
       "synthetic": false
     },
-    "enhancer_atlas_ep_only": {
+    "enhancer_atlas_lifted": {
       "real_rows": 32931,
       "synthetic": false
     }
