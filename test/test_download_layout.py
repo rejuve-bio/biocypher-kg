@@ -2,6 +2,7 @@
 import io
 import tarfile
 from pathlib import Path
+from urllib.parse import urlparse
 
 import yaml
 
@@ -140,7 +141,8 @@ def test_versioned_ensembl_files_come_from_their_release_folder():
     for sp in SPECIES:
         for key in ("ensembl", "gencode"):
             for u in _urls(sp, key):
-                if ("ensembl.org" in u or "ensemblgenomes" in u) and ".gtf" in u:
+                host = urlparse(u).hostname or ""
+                if (host == "ensembl.org" or host.endswith((".ensembl.org", ".ensemblgenomes.org"))) and ".gtf" in u:
                     assert "/current/" not in u, (sp, u)
 
 
