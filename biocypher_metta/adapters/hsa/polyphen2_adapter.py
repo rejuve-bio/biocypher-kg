@@ -9,11 +9,15 @@ from biocypher_metta.adapters.helpers import to_float, check_genomic_location, b
 # Curr Protoc Hum Genet Unit 7.20, Table 7.20.1:
 # https://genetics.bwh.harvard.edu/wiki/!pph2/_media/hg0720.pdf
 
-# sample data from the dataset
-# chr    start   end     ref  num_alt  A   A_score_hdiv  A_pred_hdiv  A_score_hvar  A_pred_hvar  C   C_score_hdiv  C_pred_hdiv  C_score_hvar  C_pred_hvar  G   G_score_hdiv  G_pred_hdiv  G_score_hvar  G_pred_hvar  T   T_score_hdiv  T_pred_hdiv  T_score_hvar  T_pred_hvar
+# Columns (bigBedToBed dump of dbNsfpPolyPhen2.bb; schema in the file's autoSql and at
+# https://github.com/ucscGenomeBrowser/kent/blob/master/src/hg/lib/dbNsfpPolyPhen2.as):
+#   chrom  chromStart  chromEnd  refAl  uniProtAaPos
+#   then 3 slots, one per alternate allele:
+#   altAlN  hDivScoreN  hDivPredN  hVarScoreN  hVarPredN    (N = 1, 2, 3)
+# The alternate base is stored in the slot (altAlN); unused slots hold '.'.
+# Sample rows:
 # chr1	69090	69091	A	1	C	0.0	B	0.0	B	G	0.0	B	0.0	B	T	0.0	B	0.0	B
 # chr1	69091	69092	T	1	A	0.0	B	0.001	B	C	0.0	B	0.0	B	G	0.001	B	0.003	B
-# chr1	69092	69093	G	1	A	0.0	B	0.0	B	C	0.0	B	0.0	B	T	0.0	B	0.0	B
 # chr1	69093	69094	G	2	A	0.845	P	0.33	B	C	0.123	B	0.017	B	T	0.123	B	0.017	B
 
 class PolyPhen2Adapter(Adapter):
@@ -27,13 +31,10 @@ class PolyPhen2Adapter(Adapter):
         'note': 'UCSC dbNSFP PolyPhen2 bigBed dump; the start is only used in the variant ID',
     }
 
-    INDEX = {
-        'chr': 0, 'start': 1, 'end': 2, 'ref': 3, 'num_alt': 4,
-        'alt_a': 5, 'score_a_hdiv': 6, 'pred_a_hdiv': 7, 'score_a_hvar': 8, 'pred_a_hvar': 9,
-        'alt_c': 10, 'score_c_hdiv': 11, 'pred_c_hdiv': 12, 'score_c_hvar': 13, 'pred_c_hvar': 14,
-        'alt_g': 15, 'score_g_hdiv': 16, 'pred_g_hdiv': 17, 'score_g_hvar': 18, 'pred_g_hvar': 19,
-        'alt_t': 20, 'score_t_hdiv': 21, 'pred_t_hdiv': 22, 'score_t_hvar': 23, 'pred_t_hvar': 24
-    }
+    INDEX = {'chr': 0, 'start': 1, 'end': 2, 'ref': 3, 'uniprot_aa_pos': 4}
+    # Alternate-allele slots: column of altAlN, then score/prediction offsets within the slot.
+    ALT_SLOTS = (5, 10, 15)
+    SLOT = {'alt': 0, 'score_hdiv': 1, 'pred_hdiv': 2, 'score_hvar': 3, 'pred_hvar': 4}
 
     def __init__(self, filepath, write_properties, add_provenance, label,
                  chr=None, start=None, end=None, taxon_id=9606):
@@ -59,33 +60,38 @@ class PolyPhen2Adapter(Adapter):
             return 'unknown'
 
     def get_nodes(self):
-        processed_snps = set()
+        # The file is sorted by position, so a variant can only repeat within one
+        # position; keep the IDs of the current position only (memory stays flat).
+        current_pos = None
+        seen_at_pos = set()
         with gzip.open(self.filepath, 'rt') as f:
             for line in f:
-                data = line.strip().split('\t')
-                chr = data[self.INDEX['chr']] 
-                start = int(data[self.INDEX['start']]) + 1 # +1 since it is 0-based genomic coordinate
+                data = line.rstrip('\n').split('\t')
+                chr = data[self.INDEX['chr']]
+                start = int(data[self.INDEX['start']]) + 1  # 0-based -> 1-based
                 end = int(data[self.INDEX['end']])
                 ref = data[self.INDEX['ref']]
-                
+
                 if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
                     continue
 
-                alt_alleles = ['A', 'C', 'G', 'T']
-                for alt in alt_alleles:
-                    if alt == ref:
+                if (chr, start) != current_pos:
+                    current_pos = (chr, start)
+                    seen_at_pos.clear()
+
+                for slot in self.ALT_SLOTS:
+                    if slot + self.SLOT['pred_hvar'] >= len(data):
+                        break
+                    alt = data[slot + self.SLOT['alt']]
+                    if alt not in ('A', 'C', 'G', 'T') or alt == ref:
                         continue
 
-                    base_index = self.INDEX[f'alt_{alt.lower()}']
-                    if base_index >= len(data):
-                        continue
+                    score_hdiv = data[slot + self.SLOT['score_hdiv']]
+                    pred_hdiv = data[slot + self.SLOT['pred_hdiv']]
+                    score_hvar = data[slot + self.SLOT['score_hvar']]
+                    pred_hvar = data[slot + self.SLOT['pred_hvar']]
 
-                    score_hdiv = data[self.INDEX[f'score_{alt.lower()}_hdiv']]
-                    pred_hdiv = data[self.INDEX[f'pred_{alt.lower()}_hdiv']]
-                    score_hvar = data[self.INDEX[f'score_{alt.lower()}_hvar']]
-                    pred_hvar = data[self.INDEX[f'pred_{alt.lower()}_hvar']]
-
-                    if score_hdiv == '.' or pred_hdiv == '.' or score_hvar == '.' or pred_hvar == '.':
+                    if '.' in (score_hdiv, pred_hdiv, score_hvar, pred_hvar):
                         continue
 
                     try:
@@ -93,12 +99,11 @@ class PolyPhen2Adapter(Adapter):
                         score_hvar = to_float(score_hvar)
                     except ValueError:
                         continue
+
                     node_id = f"PolyPhen2:{build_variant_id(chr, start, ref, alt)}"
-                    
-                    # Skip if we've already processed this SNP
-                    if node_id in processed_snps:
+                    if node_id in seen_at_pos:
                         continue
-                    processed_snps.add(node_id)
+                    seen_at_pos.add(node_id)
 
                     props = {}
                     if self.write_properties:
