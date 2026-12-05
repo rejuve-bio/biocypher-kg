@@ -5,8 +5,11 @@ never raise; errors land on ``VersionInfo.error``).
 """
 
 import json
+import re
+from pathlib import Path
 
 import pytest
+import yaml
 
 from biocypher_dataset_downloader.versioning import resolve_source, iter_source_urls
 from biocypher_dataset_downloader.versioning.registry import build_getter
@@ -30,14 +33,37 @@ def test_url_regex_extracts_gencode_version():
     assert vi.error is None
 
 
-def test_url_regex_extracts_flybase_release_from_filename():
-    # Reproduces dmel's extract_date_string() behaviour declaratively.
-    cfg = {
-        "url": ["https://s3ftp.flybase.org/releases/current/precomputed_files/alleles/fbal_to_fbgn_fb_2026_02.tsv.gz"],
-        "version": {"strategy": "url_regex", "pattern": r"fb_(\d{4}_\d{2})"},
-    }
+DMEL_CONFIG_DIR = Path(__file__).resolve().parent.parent / "config" / "dmel"
+FLYBASE_RELEASE_RE = re.compile(r"fb_(\d{4}_\d{2})")
+
+
+def _uncommented_text(path: Path) -> str:
+    """YAML file text without comment-only lines (comments may cite old releases)."""
+    return "\n".join(l for l in path.read_text().splitlines() if not l.lstrip().startswith("#"))
+
+
+def test_url_regex_extracts_flybase_release_from_dmel_config():
+    # Reads the real dmel config, so the test follows FlyBase release bumps
+    # instead of hard-coding one. Reproduces dmel's extract_date_string() behaviour.
+    cfg = yaml.safe_load((DMEL_CONFIG_DIR / "dmel_data_source_config.yaml").read_text())["flybase"]
     vi = resolve_source("flybase", cfg)
-    assert vi.version == "2026_02"  # the release in the URL above
+    assert vi.error is None
+    assert vi.strategy == "url_regex"
+    assert re.fullmatch(r"\d{4}_\d{2}", vi.version)
+
+
+def test_flybase_release_is_consistent_across_dmel_configs():
+    # A release bump must touch every URL, move_to filename and adapter filepath;
+    # a partial bump would make adapters read files the downloader no longer fetches.
+    data_cfg_path = DMEL_CONFIG_DIR / "dmel_data_source_config.yaml"
+    flybase = yaml.safe_load(data_cfg_path.read_text())["flybase"]
+    release = resolve_source("flybase", flybase).version
+
+    for path in (data_cfg_path, DMEL_CONFIG_DIR / "dmel_adapters_config.yaml"):
+        found = set(FLYBASE_RELEASE_RE.findall(_uncommented_text(path)))
+        assert found == {release}, f"{path.name}: FlyBase releases {sorted(found)}, expected only {release}"
+
+    assert release in flybase["name"], f"flybase name {flybase['name']!r} does not mention {release}"
 
 
 def test_url_regex_no_match_captures_error_without_raising():
