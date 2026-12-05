@@ -101,7 +101,7 @@ See [CONTRIBUTING.md](https://github.com/rejuve-bio/biocypher-kg/blob/main/CONTR
 | **DGV** | `hsa/dgv_variant_adapter.DGVVariantAdapter` | `structural_variant` | `structural_variant_overlaps_*` | [dgv.tcag.ca](http://dgv.tcag.ca/) |
 | **CADD** | `hsa/cadd_adapter.CADDAdapter` | — | variant pathogenicity scores | [forgedb.cancer.gov](https://forgedb.cancer.gov/) |
 | **FAVOR** | `hsa/favor_adapter.FAVORAdapter` | `sequence_variant` | functional annotations | [favor.genohub.org](https://favor.genohub.org/) |
-| **PolyPhen-2** | `hsa/polyphen2_adapter.PolyPhen2Adapter` | — | protein mutation effects | [genetics.bwh.harvard.edu](https://genetics.bwh.harvard.edu/pph2/) |
+| **PolyPhen-2** | `hsa/polyphen2_adapter.PolyPhen2Adapter` | — | protein mutation effects (dbNSFP, hg38) | [UCSC dbNsfpPolyPhen2](https://hgdownload.soe.ucsc.edu/gbdb/hg38/dbNsfp/) |
 | **GWAS Catalog** | `hsa/gwas_adapter.GWASAdapter` | — | `gene_disease` (via GWAS associations) | [ebi.ac.uk/gwas](https://www.ebi.ac.uk/gwas/) |
 | **TopLD** | `hsa/topld_adapter.TopLDAdapter` | — | LD blocks (4 populations: AFR, EAS, EUR, SAS) | [topld.genetics.unc.edu](http://topld.genetics.unc.edu/) |
 | **MotifDiff** | `hsa/motif_diff_adapter.MotifDiffAdapter` | — | motif difference scores | — |

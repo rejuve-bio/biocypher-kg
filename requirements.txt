@@ -282,6 +282,8 @@ pyasn1-modules==0.4.2
     # via
     #   biocypher-metta
     #   google-auth
+pybigwig==0.3.24
+    # via biocypher-metta
 pycparser==3.11 ; python_full_version < '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'
     # via cffi
 pycparser==3.12 ; python_full_version >= '3.11' and implementation_name != 'PyPy' and platform_python_implementation != 'PyPy'

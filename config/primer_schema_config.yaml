@@ -401,7 +401,7 @@ pathway:
       biolink: source_web_page
     taxon_id:
       description: Taxon ID for the organism (e.g., 7227 for fruit fly, 9606 for human)
-      type: str
+      type: int
       biolink: taxon
       range: biolink:OrganismTaxon
   kgx_properties:
@@ -525,7 +525,7 @@ reaction:
       biolink: source_web_page
     taxon_id:
       description: Taxon ID for the organism (e.g., 7227 for fruit fly, 9606 for human)
-      type: str
+      type: int
       biolink: taxon
       range: biolink:OrganismTaxon
   kgx_properties:

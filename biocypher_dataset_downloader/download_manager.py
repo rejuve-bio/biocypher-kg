@@ -63,6 +63,42 @@ def _strip_url_comment(url: str) -> str:
     return url.split('#', 1)[0].strip()
 
 
+def _bigbed_to_bed_gz(bb_path: Path, bed_gz_path: Path, window: int = 1_000_000) -> int:
+    """Dump a bigBed to a gzipped BED file, like UCSC's bigBedToBed.
+
+    Reads each chromosome in fixed windows so memory stays bounded on large
+    files; an entry spanning a window boundary is returned for both windows,
+    so only entries whose start falls inside the current window are written.
+    Writes to a temporary file and renames it at the end, so an interrupted
+    conversion never leaves a truncated .bed.gz behind. Returns the record count.
+    """
+    import pyBigWig  # imported lazily: only bigBed sources need it
+
+    tmp_path = bed_gz_path.with_name(bed_gz_path.name + '.tmp')
+    n = 0
+    bb = pyBigWig.open(str(bb_path))
+    try:
+        if not bb.isBigBed():
+            raise ValueError(f"{bb_path.name} is not a bigBed file")
+        with gzip.open(tmp_path, 'wt') as out:
+            for chrom, length in bb.chroms().items():
+                for win_start in range(0, length, window):
+                    win_end = min(win_start + window, length)
+                    for start, end, rest in bb.entries(chrom, win_start, win_end) or []:
+                        if start < win_start:
+                            continue
+                        out.write(f"{chrom}\t{start}\t{end}\t{rest}\n" if rest
+                                  else f"{chrom}\t{start}\t{end}\n")
+                        n += 1
+    except BaseException:
+        tmp_path.unlink(missing_ok=True)
+        raise
+    finally:
+        bb.close()
+    tmp_path.replace(bed_gz_path)
+    return n
+
+
 def _file_md5(path: Path) -> str:
     h = hashlib.md5()
     with open(path, 'rb') as f:
@@ -1082,6 +1118,61 @@ class DownloadManager:
         logger.info(f"Extracted {written} per-tissue BED files into {bed_dir}")
         return written, 0, []
 
+    def _handle_bigbed(self, source_config: dict,
+                       source_key: str) -> tuple[int, int, list[str], int]:
+        """Download a bigBed file and convert it to a gzipped BED text file.
+
+        Disk layout:
+            <output_dir>/<source_key>/<name>.bb      — the downloaded bigBed, kept so
+                                                       the (often large, slow) download
+                                                       is skipped on later runs
+            <output_dir>/<source_key>/<name>.bed.gz  — bigBedToBed-equivalent dump:
+                                                       chrom, chromStart, chromEnd, then
+                                                       the extra fields from the .as schema,
+                                                       tab-separated, no header. Coordinates
+                                                       are kept as in the bigBed (0-based
+                                                       half-open).
+
+        The BED is rebuilt whenever it is missing or older than the bigBed.
+
+        Returns (downloaded, skipped, failed_filenames, samples_created).
+        """
+        downloaded = skipped = samples_created = 0
+        failed_filenames: list[str] = []
+
+        source_dir = self.output_dir / source_key
+        source_dir.mkdir(parents=True, exist_ok=True)
+
+        bb_url = _strip_url_comment(source_config['bigbed_url'])
+        bb_path = source_dir / Path(urlparse(bb_url).path).name
+        bed_gz_path = bb_path.with_suffix('.bed.gz')
+
+        if self._already_downloaded(bb_path, bb_url):
+            logger.info(f"Skipped {bb_url} (already exists)")
+            skipped += 1
+        elif self._download_file(bb_url, bb_path):
+            logger.info(f"Downloaded {bb_url}")
+            downloaded += 1
+        else:
+            return downloaded, skipped, [bb_path.name], samples_created
+
+        bed_is_current = (
+            bed_gz_path.exists() and bed_gz_path.stat().st_size > 0
+            and bed_gz_path.stat().st_mtime >= bb_path.stat().st_mtime
+        )
+        if bed_is_current:
+            logger.info(f"Skipped conversion ({bed_gz_path.name} is up to date)")
+        else:
+            try:
+                n = _bigbed_to_bed_gz(bb_path, bed_gz_path)
+                logger.info(f"Converted {bb_path.name} → {bed_gz_path.name} ({n:,} records)")
+            except Exception as e:
+                logger.error(f"Failed to convert {bb_path.name} to BED: {e}")
+                return downloaded, skipped, failed_filenames + [bed_gz_path.name], samples_created
+
+        samples_created += self._create_sample(bed_gz_path)
+        return downloaded, skipped, failed_filenames, samples_created
+
     def _apply_liftover(self, source_config: dict,
                         source_key: str) -> tuple[int, list[str], int]:
         """Lift downloaded files to another assembly, as declared in a `liftover:` block.
@@ -1296,6 +1387,11 @@ class DownloadManager:
             if 'zip_extract' in source_config:
                 d, s, f, sc = self._handle_zip_extract(source_config['zip_extract'], source_id,
                                                        compress=compress)
+                downloaded += d; skipped += s; failed_filenames += f; samples_created += sc
+                has_handled = True
+
+            if 'bigbed_url' in source_config:
+                d, s, f, sc = self._handle_bigbed(source_config, source_id)
                 downloaded += d; skipped += s; failed_filenames += f; samples_created += sc
                 has_handled = True
 
