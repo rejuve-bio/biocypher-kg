@@ -267,7 +267,8 @@ def _file_present(input_dir, species, name):
         return False
 
 
-_DOWNLOAD_KEYS = ("url", "directories", "zip_extract", "bucket", "bed_url", "ep_base_url", "tissue_bed_url")
+_DOWNLOAD_KEYS = ("url", "directories", "zip_extract", "bucket", "bed_url", "ep_base_url", "tissue_bed_url",
+                  "bigbed_url")
 
 
 def _is_download_managed(species, source_id):
