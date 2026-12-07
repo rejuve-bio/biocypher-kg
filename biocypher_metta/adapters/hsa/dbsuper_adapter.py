@@ -51,7 +51,7 @@ class DBSuperAdapter(Adapter):
         self.end = end
         self.label = label
 
-        self.source = 'dbSuper'
+        self.source = 'dbSUPER'
         self.version = ''
         self.source_url = 'https://asntech.org/dbsuper/download.php'
 

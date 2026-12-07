@@ -73,9 +73,9 @@ See [CONTRIBUTING.md](https://github.com/rejuve-bio/biocypher-kg/blob/main/CONTR
 
 | Source | Adapter | Nodes | Edges | URL |
 |---|---|---|---|---|
-| **CATLAS** | `hsa/catlas_ccre_adapter.CatlasCCREAdapter` | `regulatory_region` | — | [decoder-genetics.wustl.edu](https://decoder-genetics.wustl.edu/catlasv1/) |
-| **CATLAS** | `hsa/catlas_ccre_cell_type_adapter.CatlasCCRECellTypeAdapter` | — | cCRE → cell type | same |
-| **CATLAS** | `hsa/catlas_abc_score_adapter.CatlasABCScoreAdapter` | — | `enhancer_gene` (ABC scores by cell type) | same |
+| **CATlas** | `hsa/catlas_ccre_adapter.CatlasCCREAdapter` | `regulatory_region` | — | [decoder-genetics.wustl.edu](https://decoder-genetics.wustl.edu/catlasv1/) |
+| **CATlas** | `hsa/catlas_ccre_cell_type_adapter.CatlasCCRECellTypeAdapter` | — | cCRE → cell type | same |
+| **CATlas** | `hsa/catlas_abc_score_adapter.CatlasABCScoreAdapter` | — | `enhancer_gene` (ABC scores by cell type) | same |
 | **cCRE (SCREEN)** | `candidate_cis_regulatory_enhancer_adapter.CandidateCisRegulatoryEnhancerAdapter` | `regulatory_region` | `enhancer_gene` | [wenglab.org](https://screen.encodeproject.org/) |
 | **cCRE (SCREEN)** | `candidate_cis_regulatory_promoter_adapter.CandidateCisRegulatoryPromoterAdapter` | `regulatory_region` | `promoter_gene` | same |
 | **EnhancerAtlas** (hsa, dmel) | `enhancer_atlas_adapter.EnhancerAtlasAdapter` | `enhancer` (one per interval and tissue) | `enhancer_gene` (tissue-specific); `enhancer_anatomy`, `enhancer_cell_type`, `enhancer_cell_line`, `enhancer_tissue`, `enhancer_developmental_stage` (`active_in`) — see [enhancer-atlas.md](enhancer-atlas.md) | [singlecelldb.com](http://singlecelldb.com/) |
@@ -104,7 +104,7 @@ See [CONTRIBUTING.md](https://github.com/rejuve-bio/biocypher-kg/blob/main/CONTR
 | **PolyPhen-2** | `hsa/polyphen2_adapter.PolyPhen2Adapter` | — | protein mutation effects | [genetics.bwh.harvard.edu](https://genetics.bwh.harvard.edu/pph2/) |
 | **GWAS Catalog** | `hsa/gwas_adapter.GWASAdapter` | — | `gene_disease` (via GWAS associations) | [ebi.ac.uk/gwas](https://www.ebi.ac.uk/gwas/) |
 | **TopLD** | `hsa/topld_adapter.TopLDAdapter` | — | LD blocks (4 populations: AFR, EAS, EUR, SAS) | [topld.genetics.unc.edu](http://topld.genetics.unc.edu/) |
-| **MotifDiff** | `hsa/motif_diff_adapter.MotifDiffAdapter` | — | motif difference scores | — |
+| **motifDiff** | `hsa/motif_diff_adapter.MotifDiffAdapter` | — | motif difference scores | — |
 | **PEREGRINE** | `hsa/peregrine_adapter.PeregrineAdapter` | — | long-range interactions | — |
 
 ### Disease and phenotype

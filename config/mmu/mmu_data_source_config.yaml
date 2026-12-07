@@ -24,7 +24,7 @@ bgee:
     bgee: {pattern: "bgee/Mus_musculus_expr_simple_all_conditions.tsv.gz", stable_name: "bgee/Mus_musculus_expr_simple_all_conditions.tsv.gz"}
 
 coxpressdb:
-  name: Coxpress DB
+  name: COXPRESdb
   version: {strategy: url_regex, pattern: '\.(v[\d-]+)\.', vtype: other}
   extract: true
   url: https://zenodo.org/record/6861444/files/Mmu-r.v22-05.G17008-S214753.combat_pca.subagging.z.d.zip
@@ -84,7 +84,7 @@ reactome:
     reactome_reactions: {pattern: "reactome/Ensembl2ReactomeReactions.txt", stable_name: "reactome/Ensembl2ReactomeReactions.txt"}
 
 rna_central:
-  name: RNA Central
+  name: RNAcentral
   extract: false
   url:
     - https://ftp.ebi.ac.uk/pub/databases/RNAcentral/current_release/genome_coordinates/bed/mus_musculus.GRCm39.bed.gz

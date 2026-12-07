@@ -1,4 +1,4 @@
-name: Alliance for Genome Resources
+name: Alliance of Genome Resources
 website: https://www.alliancegenome.org
 relationships:
   orthology association:
@@ -18,7 +18,7 @@ relationships:
     url: https://www.alliancegenome.org/
     input_label: biomarker_via_orthology
     description: A gene is a biomarker for a disease via orthology relationship. From
-      Alliance for Genome Resources.
+      Alliance of Genome Resources.
     source: gene
     target: disease
     properties:
@@ -35,7 +35,7 @@ relationships:
     url: https://www.alliancegenome.org/
     input_label: implicated_via_orthology
     description: A gene is implicated in a disease via orthology relationship. From
-      Alliance for Genome Resources.
+      Alliance of Genome Resources.
     source: gene
     target: disease
     properties:
@@ -51,7 +51,7 @@ relationships:
   gene is implicated in disease:
     url: https://www.alliancegenome.org/
     input_label: is_implicated_in
-    description: A gene is implicated in a disease. From Alliance for Genome Resources.
+    description: A gene is implicated in a disease. From Alliance of Genome Resources.
     source: gene
     target: disease
     properties:

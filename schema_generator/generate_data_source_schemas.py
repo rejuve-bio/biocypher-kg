@@ -466,12 +466,9 @@ class SchemaGenerator:
         },
     }
     SOURCE_FILENAME_ALIASES = {
-        'HOCOMOCOv11': 'HOCOMOCO',
-        'Reactome': 'REACTOME',
+        'HOCOMOCO v11': 'HOCOMOCO',
     }
-    SOURCE_NAME_ALIASES = {
-        'Reactome': 'REACTOME',
-    }
+    SOURCE_NAME_ALIASES = {}
     # Top-level keys in an adapters_config YAML that are metadata, not adapter entries.
     ADAPTER_CONFIG_METADATA_KEYS = {'input_dir'}
 

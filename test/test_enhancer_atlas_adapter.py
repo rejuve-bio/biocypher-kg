@@ -70,7 +70,7 @@ def test_node_properties(human):
     nid, label, props = next(n for n in nodes(human) if n[0] == "SO:chr1_101_200_GRCh38_9606_T1")
     assert label == "enhancer"
     assert props["chr"] == "chr1" and props["start"] == 101 and props["end"] == 200 and props["taxon_id"] == 9606
-    assert props["source"] == "Enhancer Atlas" and props["source_url"].startswith("http")
+    assert props["source"] == "EnhancerAtlas" and props["source_url"].startswith("http")
 
 
 def test_tissue_token_is_the_bed_file_name_even_for_a_differently_cased_ep_file(human):

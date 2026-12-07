@@ -97,7 +97,7 @@ class ReactomeInferenceEdgesAdapter(Adapter):
         self.label = label
         self.pathway_label = pathway_label or f'protein_{label}_pathway'
         self.reaction_label = reaction_label or f'protein_{label}_reaction'
-        self.source = "REACTOME"
+        self.source = "Reactome"
         self.source_url = "https://reactome.org"
         self.fbpp_to_uniprot = {}               # dict to map FBpp to UniProt ids and to avoid remote connections during runtime
         self.taxon_id = taxon_id

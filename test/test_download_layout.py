@@ -164,7 +164,7 @@ def test_reactome_rows_without_a_species_prefix_stay_with_their_own_species(tmp_
         a = ReactomeEdgesAdapter.__new__(ReactomeEdgesAdapter)  # skip the UniProt id map
         a.filepath, a.label, a.taxon_id = str(f), "small_molecule_to_reaction", taxon_id
         a.write_properties, a.add_provenance = True, False
-        a.source, a.source_url, a.ensembl_uniprot_map = "REACTOME", "https://reactome.org", {}
+        a.source, a.source_url, a.ensembl_uniprot_map = "Reactome", "https://reactome.org", {}
         return sorted(edge[1] for edge in a.get_edges())
 
     assert reactions(10090) == ["R-MMU-4", "R-NUL-1"]

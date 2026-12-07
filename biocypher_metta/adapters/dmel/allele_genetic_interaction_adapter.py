@@ -28,7 +28,7 @@ class AlleleGeneticInteractionAdapter(Adapter):
         self.dmel_data_filepath = dmel_data_filepath
         self.allele_symbol_to_fbal_dict = self.__build_allele_symbol_dict(dmel_fbal_to_fbgn_file)
         self.label = label              #  'allele_genetic_interaction'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 

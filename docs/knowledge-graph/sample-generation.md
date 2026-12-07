@@ -415,7 +415,7 @@ Summary — full detail is in the assistant's project memory; here is only
 what stays permanently useful for the algorithm/methodology.
 
 - **Phase 4** (hsa): large batch of new hsa-only sources — GTEx, HOCOMOCO,
-  dbSuper, Peregrine, dbsnp_snps, CADD, RefSeq closest-gene, TopLD (×4
+  dbSUPER, Peregrine, dbsnp_snps, CADD, RefSeq closest-gene, TopLD (×4
   populations), EnhancerAtlas, cCRE, Catlas (directory-based, multi-file
   sampling — cCRE master TSV + per-cell-type ABC score files + cell
   ontology), motif_diff. Two **scope** bugs (not adapter bugs) found only

@@ -45,7 +45,7 @@ class ParalogyAssociationAdapter(Adapter):
         self.dmel_data_filepath = dmel_data_filepath
         self.label = label
         self.type = 'paralogy association'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 

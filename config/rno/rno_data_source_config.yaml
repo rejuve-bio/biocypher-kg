@@ -24,7 +24,7 @@ bgee:
     bgee: {pattern: "bgee/Rattus_norvegicus_expr_simple_all_conditions.tsv.gz", stable_name: "bgee/Rattus_norvegicus_expr_simple_all_conditions.tsv.gz"}
 
 coxpressdb:
-  name: Coxpress DB
+  name: COXPRESdb
   version: {strategy: url_regex, pattern: '\.(v[\d-]+)\.', vtype: other}
   extract: true
   url: https://zenodo.org/record/6861444/files/Rno-u.v22-05.G16521-S21139.combat_pca.subagging.z.d.zip
@@ -91,7 +91,7 @@ reactome:
     reactome_reactions: {pattern: "reactome/Ensembl2ReactomeReactions.txt", stable_name: "reactome/Ensembl2ReactomeReactions.txt"}
 
 rna_central:
-  name: RNA Central
+  name: RNAcentral
   extract: false
   url:
     # GRCr8, the assembly of the rat Ensembl genes (mRatBN7.2 positions don't line up with them).

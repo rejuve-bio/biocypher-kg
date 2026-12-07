@@ -87,7 +87,7 @@ class CAtlasABCScoreAdapter(Adapter):
         self.score_threshold = score_threshold
         # "enhancer_activity_by_contact" | "promoter_gene" | None (both)
         self.edge_type = edge_type
-        self.source = "CATLAS"
+        self.source = "CATlas"
         self.source_url = "https://catlas.org/"
 
         self._symbol_to_ensembl = None    # lazy-loaded

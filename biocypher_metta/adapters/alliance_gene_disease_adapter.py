@@ -1,5 +1,5 @@
 # Alliance Gene-Disease Adapter
-# Creates edges between genes and diseases from Alliance for Genome Resources data
+# Creates edges between genes and diseases from Alliance of Genome Resources data
 # Supports multiple species and four association types:
 # - biomarker_via_orthology
 # - implicated_via_orthology
@@ -87,7 +87,7 @@ class AllianceGeneDiseaseAdapter(Adapter):
         self.filepath = filepath
         self.label = label
         self.taxon_id = str(taxon_id)
-        self.source = "Alliance for Genome Resources"
+        self.source = "Alliance of Genome Resources"
         self.source_url = "https://www.alliancegenome.org/"
         self.version = "latest"
 

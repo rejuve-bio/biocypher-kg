@@ -1,4 +1,4 @@
-name: GWAS
+name: GWAS Catalog
 website: https://ftp.ebi.ac.uk
 relationships:
   upstream gene to variant association:

@@ -81,7 +81,7 @@ class RnaseqLibraryAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, filepaths: list[str], taxon_id=7227):
         self.filepaths = filepaths
         self.label = 'rnaseq_library'
-        self.source = 'FLYBASE'                     # this will be set for each data file in the get_nodes method
+        self.source = 'FlyBase'                     # this will be set for each data file in the get_nodes method
         self.source_url = 'https://flybase.org/'    # this will be set for each data file in the get_nodes method
         self.taxon_id = taxon_id
 
@@ -93,7 +93,7 @@ class RnaseqLibraryAdapter(Adapter):
             expression_table = FlybasePrecomputedTable(dmel_data_filepath)
             if "scRNA-Seq_gene_expression_fb" in dmel_data_filepath:       
                 self.version = expression_table.extract_date_string(dmel_data_filepath)
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://wiki.flybase.org/wiki/FlyBase:Downloads_Overview#Single_Cell_RNA-Seq_Gene_Expression_.28scRNA-Seq_gene_expression_fb_.2A.tsv.gz.29'
                 # header:
                 # Pub_ID	Pub_miniref	Clustering_Analysis_ID	Clustering_Analysis_Name	Source_Tissue_Sex	Source_Tissue_Stage
@@ -117,7 +117,7 @@ class RnaseqLibraryAdapter(Adapter):
 
             elif "high-throughput_gene_expression_fb" in dmel_data_filepath:
                 self.version = expression_table.extract_date_string(dmel_data_filepath)
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://wiki.flybase.org/wiki/FlyBase:Downloads_Overview#High-Throughput_Gene_Expression_.28high-throughput_gene_expression_fb_.2A.tsv.gz.29'
                 # FB high-throughput table header
                 # High_Throughput_Expression_Section	Dataset_ID	Dataset_Name	Sample_ID	Sample_Name	Gene_ID	Gene_Symbol	Expression_Unit	Expression_Value
@@ -134,7 +134,7 @@ class RnaseqLibraryAdapter(Adapter):
                     yield f'FlyBase:{library_id}', self.label, props
             elif "gene_rpkm_report_fb" in dmel_data_filepath:
                 self.version = expression_table.extract_date_string(dmel_data_filepath)
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://wiki.flybase.org/wiki/FlyBase:Downloads_Overview#RNA-Seq_RPKM_values_.28gene_rpkm_report_fb_.2A.tsv.gz.29'
                 # FB RPKM report table header
                 # Release_ID	FBgn#	GeneSymbol	Parent_library_FBlc#	Parent_library_name	RNASource_FBlc#	RNASource_name	RPKM_value	Bin_value	Unique_exon_base_count	Total_exon_base_count	Count_used
@@ -160,7 +160,7 @@ class RnaseqLibraryAdapter(Adapter):
                 else:
                     tissue_library_dict, _ = self.build_fca2_fb_tissues_libraries_ids_dicts(fca2_tissues_file_path)
                 self.version = expression_table.extract_date_string(dmel_data_filepath)
-                self.source = 'FlyCellAtlas2'
+                self.source = 'FlyAtlas 2'
                 self.source_url = 'https://flyatlas.gla.ac.uk/FlyAtlas2/index.html?page=help'
 
                 # Flybase naming inconsistency does not append "Whole" to these libraries' names:
@@ -181,7 +181,7 @@ class RnaseqLibraryAdapter(Adapter):
 
             elif "afca" in dmel_data_filepath:
                 self.version = expression_table.extract_date_string(dmel_data_filepath)
-                self.source = 'AgingFlyCellAtlas'
+                self.source = 'Aging Fly Cell Atlas'
                 self.source_url = 'https://hongjielilab.shinyapps.io/AFCA/'
                 #self.source_url = 'https://bcmedu-my.sharepoint.com/:u:/g/personal/u239500_bcm_edu/EXgUmzr6BFJJhAHJ106pd1sBU8ksAMg4VHxkyqncy3J7Qw?e=mY8Jce'
                 libs_names = expression_table.get_header()

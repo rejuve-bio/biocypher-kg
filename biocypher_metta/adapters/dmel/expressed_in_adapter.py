@@ -49,7 +49,7 @@ class ExpressedInAdapter(Adapter):
 
     def __init__(self, write_properties, add_provenance, filepath, go_subontology_processor=None, taxon_id=7227):
         self.filepath = filepath
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 

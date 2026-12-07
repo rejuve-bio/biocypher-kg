@@ -171,7 +171,7 @@ class EnhancerAtlasAdapter(Adapter):
         self.end = end
         self.tissue_in_id = bool(tissue_in_id)
 
-        self.source = 'Enhancer Atlas'
+        self.source = 'EnhancerAtlas'
         self.version = '2.0'
         self.source_url = 'http://singlecelldb.com/downloadv2.php'
 

@@ -74,7 +74,7 @@ class ExpressionValueAdapter(Adapter):
         '''
         self.aux_filepaths = aux_filepaths
         self.label = 'expression_value'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 
@@ -86,7 +86,7 @@ class ExpressionValueAdapter(Adapter):
             expression_table = FlybasePrecomputedTable(dmel_data_filepath)
             self.version = expression_table.extract_date_string(dmel_data_filepath)
             if "scRNA-Seq_gene_expression_fb" in dmel_data_filepath:                
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://flybase.org/'
                 # header:
                 # Pub_ID	Pub_miniref	Clustering_Analysis_ID	Clustering_Analysis_Name	Source_Tissue_Sex	Source_Tissue_Stage
@@ -117,7 +117,7 @@ class ExpressionValueAdapter(Adapter):
 
                 
             elif "high-throughput_gene_expression_fb" in dmel_data_filepath:
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://flybase.org/'
                 # header:
                 # High_Throughput_Expression_Section	Dataset_ID	Dataset_Name	Sample_ID	Sample_Name	Gene_ID
@@ -140,7 +140,7 @@ class ExpressionValueAdapter(Adapter):
                     yield _source, f'FlyBase:{_target}', f'{self.label}_{_source[0]}', props
 
             elif "gene_rpkm_report_fb" in dmel_data_filepath:
-                self.source = 'FLYBASE'
+                self.source = 'FlyBase'
                 self.source_url = 'https://flybase.org/'
                 # header:
                 # Release_ID	FBgn#	GeneSymbol	Parent_library_FBlc#	Parent_library_name	RNASource_FBlc#
@@ -178,7 +178,7 @@ class ExpressionValueAdapter(Adapter):
             # The fca2 file contents were generated in the "scripts/get_flyatlas2_gene_data.py" script by method
             # convert_gene_files()            
             elif "fca2" in dmel_data_filepath:
-                self.source = 'FlyCellAtlas2'
+                self.source = 'FlyAtlas 2'
                 self.source_url = 'https://flyatlas.gla.ac.uk/FlyAtlas2/index.html?page=help'
                 fca2_tissues_file_path = 'aux_files/dmel/fca2_to_fb_tissues.tsv'                    
                 if "transcript" in dmel_data_filepath:
@@ -330,7 +330,7 @@ class ExpressionValueAdapter(Adapter):
             #afca_afca_annotation_group_by_mean header FORMAT:
             #FB gene symbol	cell_type1_5	cell_type1_30	cell_type1_50	cell_type1_70	cell_type2_5	cell_type2_30...
             elif 'afca' in dmel_data_filepath:
-                self.source = 'AgingFlyCellAtlas'
+                self.source = 'Aging Fly Cell Atlas'
                 self.source_url = 'https://hongjielilab.org/afca/'
                 gene_symbol_to_fbgn = self.build_gene_symbol_to_fbgn_dict()
                 libraries = expression_table.get_header()

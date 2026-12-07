@@ -40,7 +40,7 @@ class DiseaseModelAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, label='dmel_disease_model', dmel_filepath=None, taxon_id=7227):
         self.dmel_filepath = dmel_filepath
         self.label = label # node label is expected to be: 'dmel_disease_model'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 
