@@ -36,7 +36,7 @@ class GeneGeneticAssociationAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, dmel_data_filepath, label = 'gene_genetic_association', taxon_id=7227):
         self.dmel_data_filepath = dmel_data_filepath
         self.label = label
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 

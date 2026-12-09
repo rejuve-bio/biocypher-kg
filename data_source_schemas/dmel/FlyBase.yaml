@@ -1,4 +1,4 @@
-name: FLYBASE
+name: FlyBase
 website: https://flybase.org
 kg_coordinate_convention: 1-based closed
 nodes:

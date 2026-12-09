@@ -46,7 +46,7 @@ class PhysicalInteractionAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, label, filepaths: list[str] = None):
         self.filepaths = filepaths
         self.label = label
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
 
         self.fbgn_to_uniprot_dict = self.__build_fbgn_to_uniprot_dict()        

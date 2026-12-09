@@ -1,4 +1,4 @@
-name: CoXPresdb
+name: COXPRESdb
 website: https://coxpresdb.jp
 relationships:
   gene to gene coexpression association:

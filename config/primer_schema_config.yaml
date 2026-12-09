@@ -1477,7 +1477,7 @@ feature overlaps structural_variant:
 
 gene biomarker via orthology disease:
   description: A gene is a biomarker for a disease via orthology relationship. From
-    Alliance for Genome Resources.
+    Alliance of Genome Resources.
   is_a: gene to disease association
   mixins:
   - biolink:GeneToDiseaseAssociation
@@ -1514,7 +1514,7 @@ gene biomarker via orthology disease:
 
 gene implicated via orthology disease:
   description: A gene is implicated in a disease via orthology relationship. From
-    Alliance for Genome Resources.
+    Alliance of Genome Resources.
   is_a: gene to disease association
   mixins:
   - biolink:GeneToDiseaseAssociation
@@ -1570,7 +1570,7 @@ gene in tad region:
     agent_type: manual_agent
 
 gene is implicated in disease:
-  description: A gene is implicated in a disease. From Alliance for Genome Resources.
+  description: A gene is implicated in a disease. From Alliance of Genome Resources.
   is_a: gene to disease association
   mixins:
   - biolink:GeneToDiseaseAssociation

@@ -1,8 +1,8 @@
 # ---
 input_dir: /mnt/hdd_1/biocypher-kg/input/dmel
 
-alliance:    # agr: alliance of genome resource
-  name: Alliance Genome Resource
+alliance:    # AGR: Alliance of Genome Resources
+  name: Alliance of Genome Resources
   version: {strategy: url_regex, pattern: 'alliancegenome\.org/(\d+\.\d+\.\d+)/', vtype: semver}
   extract: false
   url:
@@ -24,7 +24,7 @@ bgee:
     bgee: {pattern: "bgee/Drosophila_melanogaster_expr_simple_all_conditions.tsv.gz", stable_name: "bgee/Drosophila_melanogaster_expr_simple_all_conditions.tsv.gz"}
 
 coxpressdb:
-  name: Coxpress DB
+  name: COXPRESdb
   version: {strategy: url_regex, pattern: '\.(v[\d-]+)\.', vtype: other}
   url: https://zenodo.org/record/6861444/files/Dme-u.v22-05.G12209-S15610.combat_pca.subagging.z.d.zip
 
@@ -164,7 +164,7 @@ reactome:
     reactome_reactions: {pattern: "reactome/Ensembl2ReactomeReactions.txt", stable_name: "reactome/Ensembl2ReactomeReactions.txt"}
 
 rna_central:
-  name: RNA Central
+  name: RNAcentral
   extract: false
   url:
     - https://ftp.ebi.ac.uk/pub/databases/RNAcentral/current_release/genome_coordinates/bed/drosophila_melanogaster.BDGP6.54.bed.gz
@@ -199,13 +199,13 @@ uniprot:
   local_files:
     uniprot_dat: {pattern: "uniprot/uniprot_sprot_invertebrates.dat.gz", stable_name: "uniprot/uniprot_sprot_invertebrates.dat.gz"}
 
-afca:  # AgingFlyCellAtlas -- not download-managed (static snapshot, see review_2026_09.txt)
-  name: afca
+afca:  # Aging Fly Cell Atlas -- not download-managed (static snapshot, see review_2026_09.txt)
+  name: Aging Fly Cell Atlas
   local_files:
     afca_annotation: {pattern: "afca/afca_afca_annotation_group_by_mean.tsv.gz", stable_name: "afca/afca_afca_annotation_group_by_mean.tsv.gz"}
 
-fca2:  # FlyCellAtlas2 -- not download-managed (static snapshot, see review_2026_09.txt)
-  name: fca2
+fca2:  # FlyAtlas 2 -- not download-managed (static snapshot, see review_2026_09.txt)
+  name: FlyAtlas 2
   local_files:
     fca2_fbgn_gene: {pattern: "fca2/fca2_fbgn_gene_output.tsv.gz", stable_name: "fca2/fca2_fbgn_gene_output.tsv.gz"}
     fca2_fbgn_mir_gene: {pattern: "fca2/fca2_fbgn_mir_gene_output.tsv.gz", stable_name: "fca2/fca2_fbgn_mir_gene_output.tsv.gz"}

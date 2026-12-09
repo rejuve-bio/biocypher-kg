@@ -10,7 +10,7 @@ abc:
     abc: {pattern: "abc/abc.forgedb.csv.gz", stable_name: "abc/abc.forgedb.csv.gz"}
 
 alliance:
-  name: agr - alliance of genome resource
+  name: Alliance of Genome Resources
   version: {strategy: url_regex, pattern: 'alliancegenome\.org/(\d+\.\d+\.\d+)/', vtype: semver}
   extract: false
   url:
@@ -39,7 +39,7 @@ cadd:
     cadd: {pattern: "cadd/cadd.forgedb.csv.gz", stable_name: "cadd/cadd.forgedb.csv.gz"}
 
 catlasv1:  # the key is the folder the CATLAS adapters read (catlasv1/)
-  name: CATLAS Single-Cell Chromatin Accessibility Atlas (v1, hg38)
+  name: CATlas Single-Cell Chromatin Accessibility Atlas (v1, hg38)
   version: {strategy: url_regex, pattern: 'catlas(v\d+)', vtype: sequential}
   extract: false  # the adapters read cCRE_hg38.tsv.gz as is
   url:
@@ -50,7 +50,7 @@ catlasv1:  # the key is the folder the CATLAS adapters read (catlasv1/)
     ABC_scores: https://decoder-genetics.wustl.edu/catlasv1/humanenhancer/data/ABC_scores/
 
 cCRE:
-  name: Screen candidate Cis-Regulatory Region
+  name: SCREEN (ENCODE candidate cis-Regulatory Elements)
   compress: gzip
   url:
     - https://downloads.wenglab.org/GRCh38-Closest-Genes-PC.tsv
@@ -65,7 +65,7 @@ cCRE:
     ccre_eqtl_gene_links: {pattern: "cCRE/V4-hg38.Gene-Links.eQTLs.txt.gz", stable_name: "cCRE/V4-hg38.Gene-Links.eQTLs.txt.gz"}
 
 coxpressdb:
-  name: Coxpress DB
+  name: COXPRESdb
   version: {strategy: url_regex, pattern: '\.(v[\d-]+)\.', vtype: other}
   extract: true
   url: https://zenodo.org/record/6861444/files/Hsa-u.v22-05.G16651-S245698.combat_pca.subagging.z.d.zip
@@ -82,7 +82,7 @@ dbsnp:
     dbsnp_common_vcf: {pattern: "dbsnp/00-common_all.vcf.gz", stable_name: "dbsnp/00-common_all.vcf.gz"}
 
 dbsuper:
-  name: dbsuper
+  name: dbSUPER
   compress: gzip
   # url: http://asntech.org/dbsuper/data/dbSUPER_v1_GRCh38.bed.gz       #  no  such file
   url: https://asntech.org/dbsuper/data/dbSUPER_SuperEnhancers_hg19.tsv
@@ -312,7 +312,7 @@ gwas:
     gwas: {pattern: "gwas/gwas-catalog-download-associations-v1.0-full.tsv", stable_name: "gwas/gwas-catalog-download-associations-v1.0-full.tsv"}
 
 hocomoco:
-  name: HOCOMOCOv11
+  name: HOCOMOCO v11
   version: {strategy: static, value: v11}
   # The PWM archive holds pwm/*.pwm and is unpacked here, so the motifs land at
   # hocomoco/pwm/ and the annotation at hocomoco/, where the adapter reads them.
@@ -377,7 +377,7 @@ refseq:
     refseq_closest_gene: {pattern: "refseq/closest_gene.forgedb.csv.gz", stable_name: "refseq/closest_gene.forgedb.csv.gz"}
 
 rna_central:
-  name: RNA Central
+  name: RNAcentral
   extract: false
   url:
     - https://ftp.ebi.ac.uk/pub/databases/RNAcentral/current_release/genome_coordinates/bed/homo_sapiens.GRCh38.bed.gz
@@ -465,12 +465,12 @@ uniprot:
     uniprot_dat: {pattern: "uniprot/uniprot_sprot_human.dat.gz", stable_name: "uniprot/uniprot_sprot_human.dat.gz"}
 
 motif_diff:  # HOCOMOCO motif-disruption scores -- not download-managed, obtain manually
-  name: motif_diff
+  name: motifDiff
   local_files:
     motif_diff: {pattern: "motif_diff/_mono_probNorm_average.diff", stable_name: "motif_diff/_mono_probNorm_average.diff"}
 
 peregrine:  # PEREGRINE enhancer predictions -- not download-managed, obtain manually
-  name: peregrine
+  name: PEREGRINE
   local_files:
     peregrine_enhancers: {pattern: "peregrine/PEREGRINEenhancershg38.gz", stable_name: "peregrine/PEREGRINEenhancershg38.gz"}
     peregrine_gene_link: {pattern: "peregrine/enhancer_gene_link_18.tsv.gz", stable_name: "peregrine/enhancer_gene_link_18.tsv.gz"}

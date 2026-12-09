@@ -51,7 +51,7 @@ class OrthologyAssociationAdapter(Adapter):
         self.taxon_id = taxon_id
         self.target_organism_taxon_id = target_organism_taxon_id
         self.type = 'orthology association'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
 
         if hgnc_processor is not None:

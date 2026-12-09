@@ -41,7 +41,7 @@ class HoCoMoCoMotifAdapter(Adapter):
         self.model_tf_path = annotation_file
         self.taxon_id = taxon_id
         self.label = label
-        self.source = 'HOCOMOCOv11'
+        self.source = 'HOCOMOCO v11'
         self.source_url = 'https://hocomoco11.autosome.org/downloads_v11'
 
         self.load_model_tf_mapping()

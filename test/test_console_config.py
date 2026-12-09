@@ -101,7 +101,7 @@ def test_sources_are_the_ones_the_schema_folder_lists():
     groups = _groups("hsa", "full")
     files = {p.stem for p in (Path(__file__).resolve().parents[1] / "data_source_schemas" / "hsa").glob("*.yaml")}
     with_adapters = {k for k, g in groups.items() if g["adapters"]}
-    assert with_adapters <= files and {"GTEx", "CATLAS", "ENCODE", "OBO_Foundry"} <= with_adapters
+    assert with_adapters <= files and {"GTEx", "CATlas", "ENCODE", "OBO_Foundry"} <= with_adapters
 
     assert _keys(groups["ENCODE"]) == ["cCRE", "tfbs"]          # one source, two downloads
     assert groups["OBO_Foundry"]["downloads"] == []              # the build fetches ontologies
@@ -114,7 +114,7 @@ def test_sources_are_the_ones_the_schema_folder_lists():
     assert groups["TopLD"]["downloadable"] is False  # its download folder is gone
     assert groups["TopLD"]["local_paths"]            # so it says where to put the files
     assert groups["ABC"]["needs_dbsnp"] is True
-    assert groups["REACTOME"]["needs_dbsnp"] is False
+    assert groups["Reactome"]["needs_dbsnp"] is False
     assert _keys(groups["GTEx"]) == ["gtex"] and groups["GTEx"]["adapter_count"] == 2
     # A download no adapter reads is still listed, so it can be fetched.
     assert groups["download:dbvar"]["adapters"] == [] and _keys(groups["download:dbvar"]) == ["dbvar"]
@@ -151,7 +151,7 @@ def test_the_list_follows_the_schema_folder(monkeypatch, tmp_path):
 
     # Without an output_label the edge is named after its input_label, so gene to
     # disease relations stay told apart.
-    alliance = {t["name"]: t["verb"] for t in groups["Alliance_for_Genome_Resources"]["types"]}
+    alliance = {t["name"]: t["verb"] for t in groups["Alliance_of_Genome_Resources"]["types"]}
     assert alliance["gene to disease marker association"] == "is_marker_for"
     assert alliance["gene biomarker via orthology disease"] == "biomarker_via_orthology"
 
@@ -181,7 +181,7 @@ def test_source_lists_are_worked_out_at_start_up():
 def test_fly_sources_share_and_name_their_downloads():
     groups = _groups("dmel", "full")
     assert _keys(groups["GOA"]) == ["flybase"]                   # fly GO annotations ship with FlyBase
-    assert "flybase" in _keys(groups["FLYBASE"])
+    assert "flybase" in _keys(groups["FlyBase"])
     assert groups["EVA_Release_9"]["name"] == "EVA Release 9"    # not "EVA Release 9 –"
 
 
@@ -213,6 +213,6 @@ def test_adapters_land_under_their_real_source():
     gencode = _groups("hsa", "sample")["GENCODE"]
     assert "gencode_gene" in [a["name"] for a in gencode["adapters"]]
     assert _keys(gencode) == ["gencode"]
-    flybase = _groups("dmel", "full")["FLYBASE"]
+    flybase = _groups("dmel", "full")["FlyBase"]
     assert "dmel_ptp_physical_interaction" in [a["name"] for a in flybase["adapters"]]
     assert "flybase" in _keys(flybase)

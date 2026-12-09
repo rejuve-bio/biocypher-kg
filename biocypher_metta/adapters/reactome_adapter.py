@@ -31,7 +31,7 @@ class ReactomeAdapter(Adapter):
         self.load_pubmed_map()
         self.label = label
         # self.dataset = 'pathway'
-        self.source = "REACTOME"
+        self.source = "Reactome"
         self.source_url = "https://reactome.org"
         self.taxon_id = taxon_id
         super(ReactomeAdapter, self).__init__(write_properties, add_provenance)

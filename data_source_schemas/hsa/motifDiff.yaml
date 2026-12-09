@@ -1,4 +1,4 @@
-name: MotifDiff
+name: motifDiff
 website: https://github.com
 relationships:
   snp to motif association:

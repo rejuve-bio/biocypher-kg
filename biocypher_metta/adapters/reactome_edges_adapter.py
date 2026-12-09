@@ -113,7 +113,7 @@ class ReactomeEdgesAdapter(Adapter):
         self.filepath = filepath
         self.dataset = label
         self.label = label
-        self.source = "REACTOME"
+        self.source = "Reactome"
         self.source_url = "https://reactome.org"
         self.fbpp_to_uniprot = {}               # dict to map FBpp to UniProt ids and to avoid remote connections during runtime
         self.taxon_id = taxon_id

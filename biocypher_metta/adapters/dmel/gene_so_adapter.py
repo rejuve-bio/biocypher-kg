@@ -6,7 +6,7 @@ class GeneToSequenceOntologyAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, filepath=None, taxon_id=7227):
         self.filepath = filepath
         self.label = 'sequence_classified_as'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
         super(GeneToSequenceOntologyAdapter, self).__init__(write_properties, add_provenance)

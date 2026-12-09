@@ -46,7 +46,7 @@ class GWASAdapter(Adapter):
         self.start = start
         self.end = end
         self.label = label
-        self.source = "GWAS"
+        self.source = "GWAS Catalog"
         # self.source_url = "https://ftp.ebi.ac.uk/pub/databases/gwas/releases/2024/07/29/gwas-catalog-associations_ontology-annotated.tsv"
         self.source_url = "https://ftp.ebi.ac.uk/pub/databases/gwas/releases/latest/gwas-catalog-associations-full.zip"
 

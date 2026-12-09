@@ -84,7 +84,7 @@ class CAtlasCCRECellTypeAdapter(Adapter):
         self.cell_ontology_pkl = cell_ontology_pkl
         self.ccre_type = ccre_type
         self.taxon_id = str(taxon_id) if taxon_id is not None else None
-        self.source = "CATLAS"
+        self.source = "CATlas"
         self.source_url = "https://catlas.org/"
 
         self._ensure_ccre_label_pkl(ccre_master_tsv)

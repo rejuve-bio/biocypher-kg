@@ -55,7 +55,7 @@ class GenotypePhenotypeAdapter(Adapter):
         self.dmel_filepath = dmel_filepath
         self.fbrf_to_pmid_pmcid_doi_dict = self.__build_fbrf_to_pmid_pmcid_doi_dict(dmel_fbrf_filepath)
         self.label = label
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
         super(GenotypePhenotypeAdapter, self).__init__(write_properties, add_provenance)

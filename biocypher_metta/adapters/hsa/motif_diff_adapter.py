@@ -19,7 +19,7 @@ class MotifDiffAdapter(Adapter):
             self.hgnc_processor = HGNCProcessor()
             self.hgnc_processor.load_or_update()
 
-        self.source = 'MotifDiff'
+        self.source = 'motifDiff'
         self.source_url = 'https://github.com/rezwanhosseini/MotifDiff'
         super(MotifDiffAdapter, self).__init__(write_properties, add_provenance)
     

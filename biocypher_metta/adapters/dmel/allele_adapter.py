@@ -41,7 +41,7 @@ class AlleleAdapter(Adapter):
     def __init__(self, write_properties, add_provenance, dmel_filepath=None, label='allele', taxon_id=7227):
         self.dmel_filepath = dmel_filepath
         self.label = label
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
         super(AlleleAdapter, self).__init__(write_properties, add_provenance)

@@ -218,7 +218,7 @@ uv run python schema_generator/generate_data_source_schemas.py \
   --adapter-config config/hsa/hsa_adapters_config.yaml \
   --adapters-dir biocypher_metta/adapters \
   --output-dir data_source_schemas/hsa \
-  --source "REACTOME"
+  --source "Reactome"
 
 # Multiple data sources
 uv run python schema_generator/generate_data_source_schemas.py \
@@ -226,7 +226,7 @@ uv run python schema_generator/generate_data_source_schemas.py \
   --adapter-config config/hsa/hsa_adapters_config.yaml \
   --adapters-dir biocypher_metta/adapters \
   --output-dir data_source_schemas/hsa \
-  --source "REACTOME" \
+  --source "Reactome" \
   --source "UniProt"
 ```
 

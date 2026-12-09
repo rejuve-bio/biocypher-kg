@@ -38,7 +38,7 @@ class DGVVariantAdapter(Adapter):
         self.label = label
         self.feature_files = feature_files
 
-        self.source = 'dgv'
+        self.source = 'DGV'
         self.version = ''
         self.source_url = 'http://dgv.tcag.ca/dgv/app/downloads'
 

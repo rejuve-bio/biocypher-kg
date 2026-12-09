@@ -43,7 +43,7 @@ class CoxpresdbAdapter(Adapter):
         self.file_path = filepath
         self.dataset = 'coxpresdb'
         self.label = label
-        self.source = 'CoXPresdb'
+        self.source = 'COXPRESdb'
         self.source_url = 'https://coxpresdb.jp/'
         self.version = 'v8'
         self.taxon_id = taxon_id

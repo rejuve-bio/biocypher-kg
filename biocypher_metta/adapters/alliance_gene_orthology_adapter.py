@@ -1,5 +1,5 @@
 # Alliance Gene-Orthology Adapter
-# Creates edges between genes indicating orthology from Alliance for Genome Resources data
+# Creates edges between genes indicating orthology from Alliance of Genome Resources data
 # Supports multiple species and filters by taxon ID
 
 import gzip
@@ -75,7 +75,7 @@ class AllianceGeneOrthologyAdapter(Adapter):
         self.filepath = filepath
         self.label = label
         self.taxon_id = str(taxon_id) if taxon_id else None
-        self.source = "Alliance for Genome Resources"
+        self.source = "Alliance of Genome Resources"
         self.source_url = "https://www.alliancegenome.org/"
 
         self._hgnc_processor = HGNCProcessor(cache_dir=hgnc_cache_dir)

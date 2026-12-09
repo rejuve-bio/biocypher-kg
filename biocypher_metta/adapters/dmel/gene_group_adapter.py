@@ -49,7 +49,7 @@ class GeneGroupAdapter(Adapter):
         self.dmel_groups_hgnc_filepath = dmel_groups_hgnc_filepath
         self.label = label
         self.type = 'GeneGroup'
-        self.source = 'FLYBASE'
+        self.source = 'FlyBase'
         self.source_url = 'https://flybase.org/'
         self.taxon_id = taxon_id
 

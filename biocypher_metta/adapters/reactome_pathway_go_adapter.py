@@ -29,7 +29,7 @@ class ReactomePathwayGOAdapter(Adapter):
         self.taxon_id = taxon_id
         self.subontology = subontology
         self.label = label if label else f"pathway_to_{subontology}"
-        self.source = "REACTOME"
+        self.source = "Reactome"
         self.source_url = "https://reactome.org"
         self.skip_first_line = True
 

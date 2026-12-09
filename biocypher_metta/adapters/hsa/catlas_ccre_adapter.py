@@ -59,7 +59,7 @@ class CAtlasCCREAdapter(Adapter):
         self.taxon_id = taxon_id
         self.class_filter = class_filter.lower().strip() if isinstance(class_filter, str) else None
         self.input_coordinate_system = input_coordinate_system
-        self.source = "CATLAS"
+        self.source = "CATlas"
         self.source_url = "https://catlas.org/"
 
         super(CAtlasCCREAdapter, self).__init__(write_properties, add_provenance)
