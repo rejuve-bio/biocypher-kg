@@ -1,6 +1,5 @@
 import gzip
 import csv
-from io import StringIO
 from math import log10
 from biocypher_metta.adapters import Adapter
 from biocypher_metta.adapters.helpers import build_regulatory_region_id, check_genomic_location, to_float
@@ -40,7 +39,7 @@ class TfbsAdapter(Adapter):
     }
 
     INDEX = {'bin': 0, 'chr': 1, 'start': 2, 'end': 3, 'tf': 4, 'score': 5}
-    MODERN_COLUMNS = {'chr': 'chr', 'start': 'start', 'end': 'end', 'tf': 'tf', 'score': 'score'}
+    MODERN_COLUMNS = {'chr', 'start', 'end', 'tf'}
 
     def __init__(self, write_properties, add_provenance, filepath,
                  hgnc_to_ensembl=None, label=None, taxon_id=9606, chr=None, start=None, end=None,
@@ -50,6 +49,15 @@ class TfbsAdapter(Adapter):
                  assembly='GRCh38', gene_prefix='ENSEMBL',
                  region_prefix='ENCODE_TFBS',
                  source=None, source_url=None):
+        if input_format not in ('ucsc_cluster', 'modern_tsv'):
+            raise ValueError(f"input_format must be 'ucsc_cluster' or 'modern_tsv', got {input_format!r}")
+        if input_format == 'modern_tsv' and not tf_map_path:
+            raise ValueError("tf_map_path is required when input_format is 'modern_tsv'")
+        if score_transform not in (None, 'raw', 'log10', 'divide_1000'):
+            raise ValueError(f"score_transform must be 'raw', 'log10' or 'divide_1000', got {score_transform!r}")
+        if input_format == 'ucsc_cluster' and score_column not in (None, 'score'):
+            raise ValueError("ucsc_cluster only supports 'score' as score_column")
+
         self.filepath = filepath
         self.input_format = input_format
         self.assembly = assembly
@@ -61,7 +69,7 @@ class TfbsAdapter(Adapter):
         self.label = label
         self.taxon_id = taxon_id
 
-        self.score_column = score_column or 'score'
+        self.score_column = 'score' if score_column is None else score_column
         if score_transform is None:
             self.score_transform = 'divide_1000' if input_format == 'ucsc_cluster' else 'raw'
         else:
@@ -109,9 +117,10 @@ class TfbsAdapter(Adapter):
         open_func = gzip.open if self.filepath.endswith('.gz') else open
         with open_func(self.filepath, 'rt') as f:
             reader = csv.DictReader(f, delimiter='\t')
-            for row in reader:
-                if row:
-                    yield row
+            missing = (self.MODERN_COLUMNS | {self.score_column}) - set(reader.fieldnames or [])
+            if missing:
+                raise ValueError(f"{self.filepath}: missing column(s) {sorted(missing)}")
+            yield from reader
 
     def _load_tf_map(self):
         if self._tf_map is not None:
@@ -133,30 +142,34 @@ class TfbsAdapter(Adapter):
         if self.score_transform == 'divide_1000':
             return val / 1000
         elif self.score_transform == 'log10':
-            return log10(val) if val > 0 else 0.0
+            return log10(val) if val > 0 else None
         else:
             return val
 
     def get_nodes(self):
         if self.input_format == 'modern_tsv':
+            seen = set()
             for row in self._read_modern_tsv():
-                chr = row[self.MODERN_COLUMNS['chr']]
-                start = int(row[self.MODERN_COLUMNS['start']]) + 1  # ENCODE narrowPeak start is 0-based
-                end = int(row[self.MODERN_COLUMNS['end']])
+                chr = row['chr']
+                start = int(row['start']) + 1  # ENCODE narrowPeak start is 0-based
+                end = int(row['end'])
+                if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
+                    continue
                 tfbs_id = f"{self.region_prefix}:{build_regulatory_region_id(chr, start, end, self.assembly)}"
+                if tfbs_id in seen:
+                    continue
+                seen.add(tfbs_id)
                 props = {}
+                if self.write_properties:
+                    props['chr'] = chr
+                    props['start'] = start
+                    props['end'] = end
+                    props['taxon_id'] = f'{self.taxon_id}'
+                    if self.add_provenance:
+                        props['source'] = self.source
+                        props['source_url'] = self.source_url
 
-                if check_genomic_location(self.chr, self.start, self.end, chr, start, end):
-                    if self.write_properties:
-                        props['chr'] = chr
-                        props['start'] = start
-                        props['end'] = end
-                        props['taxon_id'] = f'{self.taxon_id}'
-                        if self.add_provenance:
-                            props['source'] = self.source
-                            props['source_url'] = self.source_url
-
-                    yield tfbs_id, self.label, props
+                yield tfbs_id, self.label, props
         else:
             for data in self._read_csv_gz():
                 chr = data[TfbsAdapter.INDEX['chr']].strip('"')
@@ -182,10 +195,10 @@ class TfbsAdapter(Adapter):
             tf_map = self._load_tf_map()
 
             for row in self._read_modern_tsv():
-                chr = row[self.MODERN_COLUMNS['chr']]
-                start = int(row[self.MODERN_COLUMNS['start']]) + 1  # ENCODE narrowPeak start is 0-based
-                end = int(row[self.MODERN_COLUMNS['end']])
-                tf = row[self.MODERN_COLUMNS['tf']]
+                chr = row['chr']
+                start = int(row['start']) + 1  # ENCODE narrowPeak start is 0-based
+                end = int(row['end'])
+                tf = row['tf']
 
                 gene_ids = tf_map.get(tf)
                 if not gene_ids:
@@ -193,8 +206,7 @@ class TfbsAdapter(Adapter):
 
                 tfbs_id = f"{self.region_prefix}:{build_regulatory_region_id(chr, start, end, self.assembly)}"
 
-                score_col = self.score_column if self.score_column in row else 'score'
-                score = self._transform_score(row[score_col])
+                score = self._transform_score(row[self.score_column])
 
                 if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
                     continue
