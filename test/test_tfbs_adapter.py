@@ -1,34 +1,25 @@
-"""Tests for the TfbsAdapter — both UCSC/human and modERN/dmel modes."""
+"""Tests for TfbsAdapter (UCSC human and ENCODE modERN dmel modes)."""
 
 import gzip
-import os
+from math import log10
 import pytest
 import sys
 from pathlib import Path
 from unittest.mock import MagicMock
 
-# Ensure the project root is importable
 ROOT = Path(__file__).resolve().parent.parent
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from biocypher_metta.adapters.tfbs_adapter import TfbsAdapter
 
-# ---------------------------------------------------------------------------
-# Paths to sample files
-# ---------------------------------------------------------------------------
 SAMPLES_DIR = ROOT / 'samples'
 HUMAN_SAMPLE = str(SAMPLES_DIR / 'hsa' / 'tfbs' / 'encRegTfbsClustered.txt.gz')
 DMEL_SAMPLE = str(SAMPLES_DIR / 'dmel' / 'tfbs' / 'sample_modern_dmel_tfbs.tsv')
 DMEL_TF_MAP = str(SAMPLES_DIR / 'dmel' / 'tfbs' / 'sample_modern_tf_fbgn_map.tsv')
 
 
-# ---------------------------------------------------------------------------
-#  Helpers
-# ---------------------------------------------------------------------------
-
 def _make_mock_hgnc():
-    """Create a mock HGNCProcessor that maps a few known TF names."""
     mock = MagicMock()
     mapping = {
         'POLR2A': 'ENSG00000181222',
@@ -40,10 +31,6 @@ def _make_mock_hgnc():
     mock.get_ensembl_id.side_effect = lambda name: mapping.get(name)
     return mock
 
-
-# ===========================================================================
-#  HUMAN (ucsc_cluster) MODE TESTS
-# ===========================================================================
 
 class TestHumanUCSCMode:
     """Verify that the default human/UCSC behavior is unchanged."""
@@ -121,9 +108,30 @@ class TestHumanUCSCMode:
         assert adapter_nodes.input_format == 'ucsc_cluster'
 
 
-# ===========================================================================
-#  DMEL (modern_tsv) MODE TESTS
-# ===========================================================================
+@pytest.mark.parametrize(('kwargs', 'field'), [
+    ({'input_format': 'modern'}, 'input_format'),
+    ({'input_format': 'modern_tsv'}, 'tf_map_path'),
+    ({'input_format': 'modern_tsv', 'tf_map_path': DMEL_TF_MAP, 'score_transform': 'rank'}, 'score_transform'),
+    ({'input_format': 'ucsc_cluster', 'score_column': 'signalValue'}, 'score_column'),
+])
+def test_invalid_configuration(kwargs, field):
+    with pytest.raises(ValueError, match=field):
+        TfbsAdapter(True, False, DMEL_SAMPLE, **kwargs)
+
+
+@pytest.mark.parametrize(('method', 'score_column', 'missing'), [
+    ('get_nodes', 'score', 'end'),
+    ('get_edges', 'signalvalue', 'signalvalue'),
+])
+def test_missing_column_in_header(tmp_path, method, score_column, missing):
+    path = tmp_path / 'peaks.tsv'
+    columns = ['chr', 'start', 'end', 'tf', 'score', 'signalValue']
+    path.write_text('\t'.join(col for col in columns if col != missing) + '\n')
+    adapter = TfbsAdapter(True, False, str(path), input_format='modern_tsv',
+                          tf_map_path=DMEL_TF_MAP, score_column=score_column)
+    with pytest.raises(ValueError, match=rf'peaks\.tsv: missing column.*{missing}'):
+        list(getattr(adapter, method)())
+
 
 class TestDmelModernMode:
     """Verify dmel/modERN TSV behavior."""
@@ -160,16 +168,13 @@ class TestDmelModernMode:
             source_url='https://www.encodeproject.org/',
         )
 
-    # --- Node tests ---
-
     def test_nodes_count(self, adapter_nodes):
-        """Sample has 6 rows → 6 nodes (all rows produce nodes regardless of TF mapping)."""
         nodes = list(adapter_nodes.get_nodes())
         assert len(nodes) == 6
 
     def test_node_id_format(self, adapter_nodes):
         node_id, _, _ = next(iter(adapter_nodes.get_nodes()))
-        # First row: chr=2L, raw start=5000 (0-based), end=5400, assembly=dm6 -> 1-based closed start=5001
+        # The first peak starts at 5000 in the zero-based source coordinates.
         assert node_id == 'ENCODE_TFBS:2L_5001_5400_dm6', f"Got {node_id}"
 
     def test_node_label(self, adapter_nodes):
@@ -185,11 +190,8 @@ class TestDmelModernMode:
         assert props['source'] == 'ENCODE modERN'
         assert props['source_url'] == 'https://www.encodeproject.org/'
 
-    # --- Edge tests ---
-
     def test_edges_count(self, adapter_edges):
-        """5 mapped TFs (dl, twi, sna, CG6854, Mad), unmapped_tf is skipped.
-        CG6854 maps to 2 genes → 6 edges total."""
+        # Five TFs map to genes. CG6854 maps to two, giving six edges.
         edges = list(adapter_edges.get_edges())
         assert len(edges) == 6
 
@@ -199,12 +201,12 @@ class TestDmelModernMode:
 
     def test_first_edge_details(self, adapter_edges):
         gene_id, tfbs_id, label, props = next(iter(adapter_edges.get_edges()))
-        assert gene_id == 'FlyBase:FBgn0000463'  # dl
+        assert gene_id == 'FlyBase:FBgn0000463'
         assert tfbs_id == 'ENCODE_TFBS:2L_5001_5400_dm6'
         assert label == 'gene_tfbs'
 
     def test_multi_gene_tf_produces_multiple_edges(self, adapter_edges):
-        """CG6854 maps to FBgn0266441 and FBgn0266452 — should produce 2 edges."""
+        """CG6854 maps to FBgn0266441 and FBgn0266452 and emits one edge per gene."""
         edges = list(adapter_edges.get_edges())
         cg6854_edges = [e for e in edges if 'FBgn0266441' in e[0] or 'FBgn0266452' in e[0]]
         assert len(cg6854_edges) == 2
@@ -212,23 +214,18 @@ class TestDmelModernMode:
         assert gene_ids == {'FlyBase:FBgn0266441', 'FlyBase:FBgn0266452'}
 
     def test_unmapped_tf_skipped(self, adapter_edges):
-        """'unmapped_tf' is not in the map file — should produce no edges."""
         edges = list(adapter_edges.get_edges())
         gene_ids = {e[0] for e in edges}
         assert all('unmapped' not in gid for gid in gene_ids)
 
     def test_edge_score_raw(self, adapter_edges):
-        """Default dmel score_transform is 'raw' — score should not be divided."""
         _, _, _, props = next(iter(adapter_edges.get_edges()))
-        # First row score is 142
         assert props['score'] == 142.0
 
     def test_edge_provenance(self, adapter_edges):
         _, _, _, props = next(iter(adapter_edges.get_edges()))
         assert props['source'] == 'ENCODE modERN'
         assert props['source_url'] == 'https://www.encodeproject.org/'
-
-    # --- Score transform tests ---
 
     def test_score_transform_log10(self):
         adapter = TfbsAdapter(
@@ -241,14 +238,31 @@ class TestDmelModernMode:
             tf_map_path=DMEL_TF_MAP,
             assembly='dm6',
             gene_prefix='FlyBase',
+            score_column='signalValue',
             score_transform='log10',
         )
         _, _, _, props = next(iter(adapter.get_edges()))
-        # log10(142) ≈ 2.152
-        import math
-        assert abs(props['score'] - math.log10(142)) < 0.001
+        assert props['score'] == pytest.approx(log10(8.5))
 
-    # --- Genomic location filter tests ---
+    def test_repeated_peaks_keep_each_edge(self, tmp_path):
+        path = tmp_path / 'peaks.tsv'
+        path.write_text(
+            'chr\tstart\tend\ttf\tsignalValue\n'
+            '2L\t5\t10\tdl\t0\n'
+            '2L\t12\t15\tdl\t1\n'
+            '2L\t5\t10\tCG6854\t-1\n'
+        )
+        adapter = TfbsAdapter(True, False, str(path), input_format='modern_tsv',
+                              tf_map_path=DMEL_TF_MAP, assembly='dm6', gene_prefix='FlyBase',
+                              score_column='signalValue', score_transform='log10')
+        first, second = [node[0] for node in adapter.get_nodes()]
+        assert first != second
+        assert [(gene, site, props['score']) for gene, site, _, props in adapter.get_edges()] == [
+            ('FlyBase:FBgn0000463', first, None),
+            ('FlyBase:FBgn0000463', second, 0.0),
+            ('FlyBase:FBgn0266441', first, None),
+            ('FlyBase:FBgn0266452', first, None),
+        ]
 
     def test_chr_filter(self):
         adapter = TfbsAdapter(
@@ -264,12 +278,9 @@ class TestDmelModernMode:
             chr='2L',
         )
         nodes = list(adapter.get_nodes())
-        # Only chr=2L rows: 2 out of 6
         assert len(nodes) == 2
         for _, _, props in nodes:
             assert props['chr'] == '2L'
-
-    # --- No provenance mode ---
 
     def test_no_provenance(self):
         adapter = TfbsAdapter(
@@ -287,8 +298,6 @@ class TestDmelModernMode:
         assert 'source' not in props
         assert 'source_url' not in props
 
-    # --- No properties mode ---
-
     def test_no_properties(self):
         adapter = TfbsAdapter(
             write_properties=False,
@@ -305,16 +314,9 @@ class TestDmelModernMode:
         assert props == {}
 
 
-# ===========================================================================
-#  GZIPPED DMEL INPUT TEST
-# ===========================================================================
-
 class TestDmelGzippedInput:
-    """Verify that the modERN reader also works with gzipped input."""
-
     @pytest.fixture()
     def gz_sample(self, tmp_path):
-        """Create a gzipped version of the sample TSV."""
         src = Path(DMEL_SAMPLE)
         gz_path = tmp_path / 'sample_modern_dmel_tfbs.tsv.gz'
         with open(src, 'rb') as f_in:

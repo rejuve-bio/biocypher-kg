@@ -1537,7 +1537,8 @@ tfbs_transcription_factor_binding_site:
       input_format: modern_tsv
       assembly: dm6
       gene_prefix: FlyBase
-      score_transform: raw
+      score_column: signalValue
+      score_transform: log10
       label: tfbs
       taxon_id: 7227
       source: ENCODE modERN
@@ -1556,7 +1557,8 @@ tfbs_gene_association:
       input_format: modern_tsv
       assembly: dm6
       gene_prefix: FlyBase
-      score_transform: raw
+      score_column: signalValue
+      score_transform: log10
       label: gene_tfbs
       taxon_id: 7227
       source: ENCODE modERN
