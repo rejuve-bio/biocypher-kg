@@ -32,6 +32,11 @@ _SOURCE_URLS = {
     10116: 'https://epd.expasy.org/ftp/epdnew/R_norvegicus/',
 }
 
+# EPDnew BED files use UCSC chromosome names (chr2L). For these species the rest
+# of the KG (genes from the Ensembl GTF, FlyBase, EnhancerAtlas) uses names
+# without the 'chr' prefix (2L), so the prefix is dropped from ids and props.
+_STRIP_CHR_PREFIX = {7227}
+
 class EPDAdapter(Adapter):
     # Coordinate convention of the source file(s); see README 'Genomic coordinates'.
     # Stored KG position = source position + offset.
@@ -46,7 +51,7 @@ class EPDAdapter(Adapter):
         },
         'start_offset': 1,
         'end_offset': 0,
-        'note': "EPDnew BED. Assemblies from the 'DR UCSC' lines of the current EPDnew .dat files; mm10, rn6 and ce6 differ from the GTF assemblies used for those species.",
+        'note': "EPDnew BED. Assemblies from the 'DR UCSC' lines of the current EPDnew .dat files; mm10, rn6 and ce6 differ from the GTF assemblies used for those species. Fly chromosome names lose the UCSC 'chr' prefix (chr2L -> 2L) to match FlyBase.",
     }
 
     INDEX = {'chr': 0, 'coord_start': 1, 'coord_end': 2, 'gene_id': 3}
@@ -151,6 +156,12 @@ class EPDAdapter(Adapter):
 
         return None, None
 
+    def _chrom(self, chrom: str) -> str:
+        """Chromosome name as used in the KG for this species (see _STRIP_CHR_PREFIX)."""
+        if self.taxon_id in _STRIP_CHR_PREFIX and chrom.startswith('chr'):
+            return chrom[3:]
+        return chrom
+
     def get_nodes(self):
         from biocypher_metta.adapters.helpers import build_regulatory_region_id, check_genomic_location
 
@@ -158,7 +169,7 @@ class EPDAdapter(Adapter):
         with opener(self.filepath, 'rt') as f:
             reader = csv.reader(f, delimiter=self.delimiter)
             for line in reader:
-                chr = line[EPDAdapter.INDEX['chr']]
+                chr = self._chrom(line[EPDAdapter.INDEX['chr']])
                 coord_start = int(line[EPDAdapter.INDEX['coord_start']]) + 1
                 coord_end = int(line[EPDAdapter.INDEX['coord_end']])
                 promoter_id = f"EPD:{build_regulatory_region_id(chr, coord_start, coord_end)}"
@@ -183,7 +194,7 @@ class EPDAdapter(Adapter):
         with opener(self.filepath, 'rt') as f:
             reader = csv.reader(f, delimiter=self.delimiter)
             for line in reader:
-                chr = line[EPDAdapter.INDEX['chr']]
+                chr = self._chrom(line[EPDAdapter.INDEX['chr']])
                 coord_start = int(line[EPDAdapter.INDEX['coord_start']]) + 1
                 coord_end = int(line[EPDAdapter.INDEX['coord_end']])
                 gene_symbol = line[EPDAdapter.INDEX['gene_id']].split('_')[0]
