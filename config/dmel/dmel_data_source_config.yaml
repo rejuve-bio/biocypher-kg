@@ -213,8 +213,7 @@ fca2:  # FlyAtlas 2 -- not download-managed (static snapshot, see review_2026_09
     fca2_fbgn_transcript_gene: {pattern: "fca2/fca2_fbgn_transcriptGene_output.tsv.gz", stable_name: "fca2/fca2_fbgn_transcriptGene_output.tsv.gz"}
 
 # Provision these files manually using scripts/encode/ and scripts/tfbs/.
-# Issue #377 references the build instructions in section 1 of docs/REPRODUCIBILITY.md.
-# https://github.com/rejuve-bio/biocypher-kg/issues/377
+# See section 1 of docs/tfbs_motif_dif_jaspar_REPRODUCIBILITY.md.
 encode_modern_tfbs:
   name: ENCODE modERN TFBS
   description: >-
