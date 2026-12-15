@@ -193,6 +193,8 @@ class TfbsAdapter(Adapter):
     def get_edges(self):
         if self.input_format == 'modern_tsv':
             tf_map = self._load_tf_map()
+            # Summits for the same gene and interval can occur in different files.
+            best_peaks = {}
 
             for row in self._read_modern_tsv():
                 chr = row['chr']
@@ -204,24 +206,32 @@ class TfbsAdapter(Adapter):
                 if not gene_ids:
                     continue
 
-                tfbs_id = f"{self.region_prefix}:{build_regulatory_region_id(chr, start, end, self.assembly)}"
-
-                score = self._transform_score(row[self.score_column])
-
                 if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
                     continue
 
-                for gene_id in gene_ids:
-                    gene_curie = f"{self.gene_prefix}:{gene_id}"
-                    props = {}
-                    if self.write_properties:
-                        props['score'] = score
-                        props['taxon_id'] = f'{self.taxon_id}'
-                        if self.add_provenance:
-                            props['source'] = self.source
-                            props['source_url'] = self.source_url
+                tfbs_id = f"{self.region_prefix}:{build_regulatory_region_id(chr, start, end, self.assembly)}"
 
-                    yield gene_curie, tfbs_id, self.label, props
+                raw_score = float(row[self.score_column])
+                signal = raw_score
+                if self.score_column != 'signalValue' and 'signalValue' in row:
+                    signal = float(row['signalValue'])
+
+                for gene_id in gene_ids:
+                    key = (gene_id, tfbs_id)
+                    previous = best_peaks.get(key)
+                    if previous is None or signal > previous[0]:
+                        best_peaks[key] = (signal, raw_score)
+
+            for (gene_id, tfbs_id), (_, raw_score) in best_peaks.items():
+                props = {}
+                if self.write_properties:
+                    props['score'] = self._transform_score(raw_score)
+                    props['taxon_id'] = f'{self.taxon_id}'
+                    if self.add_provenance:
+                        props['source'] = self.source
+                        props['source_url'] = self.source_url
+
+                yield f"{self.gene_prefix}:{gene_id}", tfbs_id, self.label, props
         else:
             for data in self._read_csv_gz():
                 chr = data[TfbsAdapter.INDEX['chr']].strip('"')

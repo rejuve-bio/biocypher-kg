@@ -244,12 +244,41 @@ class TestDmelModernMode:
         _, _, _, props = next(iter(adapter.get_edges()))
         assert props['score'] == pytest.approx(log10(8.5))
 
-    def test_repeated_peaks_keep_each_edge(self, tmp_path):
+    def test_strongest_signal_per_gene_and_site(self, tmp_path):
+        tf_map = tmp_path / 'genes.tsv'
+        tf_map.write_text('CG3407\tFBgn1;FBgn2\nalias\tFBgn1\n')
+        peaks = tmp_path / 'peaks.tsv'
+        peaks.write_text(
+            'chr\tstart\tend\ttf\tscore\tsignalValue\n'
+            '2L\t160445\t162488\tCG3407\t900\t1471.17\n'
+            '2L\t160445\t162489\talias\t100\t10\n'
+            '2L\t160445\t162488\talias\t0\t23641.96\n'
+            '2L\t160445\t162488\tCG3407\t999\t5\n'
+            '2R\t160445\t162488\tCG3407\t0\t50000\n'
+        )
+        args = dict(filepath=str(peaks), input_format='modern_tsv', tf_map_path=str(tf_map),
+                    assembly='dm6', gene_prefix='FlyBase', chr='2L', label='gene_tfbs')
+        adapter = TfbsAdapter(True, True, score_column='signalValue', score_transform='log10', **args)
+        edges = list(adapter.get_edges())
+        site = 'ENCODE_TFBS:2L_160446_162488_dm6'
+        other = 'ENCODE_TFBS:2L_160446_162489_dm6'
+        assert [(gene, target, props['score']) for gene, target, _, props in edges] == [
+            ('FlyBase:FBgn1', site, pytest.approx(log10(23641.96))),
+            ('FlyBase:FBgn2', site, pytest.approx(log10(1471.17))),
+            ('FlyBase:FBgn1', other, 1.0),
+        ]
+        # A different output column still comes from the row with the highest signal.
+        raw = TfbsAdapter(True, False, **args)
+        assert [props['score'] for *_, props in raw.get_edges()] == [0.0, 900.0, 100.0]
+
+    def test_repeated_peaks_keep_distinct_genes_and_sites(self, tmp_path):
         path = tmp_path / 'peaks.tsv'
         path.write_text(
             'chr\tstart\tend\ttf\tsignalValue\n'
             '2L\t5\t10\tdl\t0\n'
+            '2L\t12\t15\tdl\t0\n'
             '2L\t12\t15\tdl\t1\n'
+            '2L\t12\t15\tdl\t-1\n'
             '2L\t5\t10\tCG6854\t-1\n'
         )
         adapter = TfbsAdapter(True, False, str(path), input_format='modern_tsv',
@@ -263,6 +292,24 @@ class TestDmelModernMode:
             ('FlyBase:FBgn0266441', first, None),
             ('FlyBase:FBgn0266452', first, None),
         ]
+
+    def test_edge_filter_skips_scores_outside_region(self, tmp_path):
+        peaks = tmp_path / 'peaks.tsv'
+        peaks.write_text(
+            'chr\tstart\tend\ttf\tsignalValue\n'
+            '2L\t5\t10\tdl\t8.5\n'
+            '2L\t12\t15\tdl\tinvalid\n'
+        )
+        args = dict(filepath=str(peaks), input_format='modern_tsv', tf_map_path=DMEL_TF_MAP,
+                    assembly='dm6', gene_prefix='FlyBase', taxon_id=7227, label='gene_tfbs',
+                    score_column='signalValue', chr='2L')
+        filtered = TfbsAdapter(True, False, start=6, end=10, **args)
+        edge, = filtered.get_edges()
+        assert edge[1] == 'ENCODE_TFBS:2L_6_10_dm6'
+        assert edge[3]['score'] == 8.5
+
+        with pytest.raises(ValueError, match='invalid'):
+            list(TfbsAdapter(True, False, **args).get_edges())
 
     def test_chr_filter(self):
         adapter = TfbsAdapter(
