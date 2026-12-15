@@ -5,7 +5,7 @@ Uses a small synthetic GFF3 snippet to verify all output modes:
   1. Enhancer nodes
   2. Enhancer → gene edges
   3. Regulatory region nodes (non-TFBS, non-enhancer)
-  4. Gene → TFBS edges (with BDGP6 assembly)
+  4. Gene → TFBS edges
   5. Regulatory feature → sequence type edges (classified_as)
 """
 
@@ -177,11 +177,6 @@ class TestRegulatoryRegionNodes:
         assert insulator[2]["so_term"] == "SO:0000627"
 
 
-# ---------------------------------------------------------------------------
-#  Tests: Gene → TFBS edges (with BDGP6 assembly)
-# ---------------------------------------------------------------------------
-
-
 class TestGeneTfbsEdges:
     def test_gene_tfbs_edges(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
@@ -194,8 +189,8 @@ class TestGeneTfbsEdges:
         assert len(edges) == 1
         edge = edges[0]
         assert edge[0] == "FlyBase:FBgn0002573"  # sens gene
-        # TFBS ID should use BDGP6 assembly, not GRCh38
-        assert edge[1] == "FLYBASE_TFBS:3R_3272_3476_BDGP6"
+        assert adapter.COORDINATES["source_assembly"] == "dm6"
+        assert edge[1] == "FLYBASE_TFBS:3R_3272_3476_dm6"
         assert edge[2] == "gene_tfbs"
         assert edge[3]["source_id"] == "FBsf0000226205"
 
@@ -227,8 +222,7 @@ class TestRegulatoryFeatureSOEdges:
         assert "SO_0000315" in so_targets  # TSS
         assert "SO_0000235" in so_targets  # TF_binding_site
 
-    def test_tfbs_so_edge_uses_bdgp6(self, gff3_path):
-        """TFBS→SO edges should use BDGP6 assembly in the TFBS ID."""
+    def test_tfbs_so_edge_uses_dm6(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
             write_properties=True,
             add_provenance=False,
@@ -238,8 +232,7 @@ class TestRegulatoryFeatureSOEdges:
         edges = list(adapter.get_edges())
         tfbs_edges = [e for e in edges if e[1] == ("sequence_type", "SO_0000235")]
         assert len(tfbs_edges) == 1
-        assert "BDGP6" in tfbs_edges[0][0]
-        assert "GRCh38" not in tfbs_edges[0][0]
+        assert tfbs_edges[0][0] == "FLYBASE_TFBS:3R_3272_3476_dm6"
 
 
 # ---------------------------------------------------------------------------

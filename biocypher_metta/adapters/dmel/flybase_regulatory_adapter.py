@@ -104,18 +104,14 @@ class FlyBaseRegulatoryAdapter(Adapter):
     =============================================  ===================  ==========================
     """
 
-    # Drosophila melanogaster assembly identifier.
-    DMEL_ASSEMBLY = "BDGP6"
-
-    # Coordinate convention of the source file(s); see README 'Genomic coordinates'.
-    # Stored KG position = source position + offset.
     COORDINATES = {
         "source_convention": "1-based closed",
-        "source_assembly": "BDGP6 (FlyBase Release 6)",
+        "source_assembly": "dm6",
         "start_offset": 0,
         "end_offset": 0,
         "note": "FlyBase whole-genome GFF3 (1-based closed coordinates)",
     }
+    DMEL_ASSEMBLY = COORDINATES["source_assembly"]
 
     def __init__(
         self,
@@ -134,9 +130,10 @@ class FlyBaseRegulatoryAdapter(Adapter):
 
         super().__init__(write_properties, add_provenance)
 
-    # ------------------------------------------------------------------
-    #  Internal helpers
-    # ------------------------------------------------------------------
+    def _tfbs_id(self, chrom: str, start: int, end: int) -> str:
+        region_id = build_regulatory_region_id(chrom, start, end, self.DMEL_ASSEMBLY)
+        return f"FLYBASE_TFBS:{region_id}"
+
     @staticmethod
     def _is_enhancer(attrs: Dict[str, str]) -> bool:
         """Return True if this regulatory_region qualifies as an enhancer."""
@@ -306,13 +303,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
     #  Gene → TFBS binding edges
     # ------------------------------------------------------------------
     def _gene_tfbs_edges(self):
-        """
-        For every TF_binding_site record, create a gene → TFBS edge from the
-        ``bound_moiety`` gene (FBgn) to a location-based TFBS node ID.
-
-        TFBS nodes use location-based IDs:
-        ``FLYBASE_TFBS:{chr}_{start}_{end}_{BDGP6}``.
-        """
+        """Link each bound_moiety gene to the binding site's dm6 interval."""
         for chrom, _src, feat, start, end, attrs in self._iter_features():
             if feat != "TF_binding_site":
                 continue
@@ -331,7 +322,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
                 continue
 
             gene_id = f"FlyBase:{fbgn}"
-            tfbs_id = f"FLYBASE_TFBS:{build_regulatory_region_id(chrom, start, end, self.DMEL_ASSEMBLY)}"
+            tfbs_id = self._tfbs_id(chrom, start, end)
 
             source_fb_id = attrs.get("ID", "")
 
@@ -356,9 +347,8 @@ class FlyBaseRegulatoryAdapter(Adapter):
         Enhancer-qualifying entries are included here (they still get an SO
         typing edge even though their *node* is emitted as ``enhancer``).
 
-        TFBS entries use a typed tuple source ``('tfbs', id)`` so the Neo4j
-        loader can match nodes labelled ``tfbs`` rather than
-        ``regulatory_region``.
+        TFBS entries use the same location ID as gene_tfbs edges and have
+        their own tfbs_classified_as edge label.
         """
         seen = set()
         for chrom, _src, feat, start, end, attrs in self._iter_features():
@@ -371,10 +361,8 @@ class FlyBaseRegulatoryAdapter(Adapter):
             if not so_id:
                 continue
 
-            # For TFBS, use location-based ID and typed tuple; for others,
-            # use the FlyBase ID directly.
             if feat == "TF_binding_site":
-                node_id = f"FLYBASE_TFBS:{build_regulatory_region_id(chrom, start, end, self.DMEL_ASSEMBLY)}"
+                node_id = self._tfbs_id(chrom, start, end)
             else:
                 node_id = f"FlyBase:{fb_id}"
 
