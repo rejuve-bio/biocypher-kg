@@ -1599,6 +1599,18 @@ dmel_flybase_regulatory_region_nodes:
   nodes: True
   edges: False
 
+dmel_flybase_tfbs_nodes:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_tfbs
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: True
+  edges: False
+
 dmel_flybase_regulatory_region_so_edges:
   adapter:
     module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter

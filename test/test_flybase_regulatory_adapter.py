@@ -1,23 +1,16 @@
-"""
-Tests for the FlyBase regulatory-annotation adapter.
+"""Tests for FlyBase regulatory nodes and their gene and Sequence Ontology edges."""
 
-Uses a small synthetic GFF3 snippet to verify all output modes:
-  1. Enhancer nodes
-  2. Enhancer → gene edges
-  3. Regulatory region nodes (non-TFBS, non-enhancer)
-  4. Gene → TFBS edges
-  5. Regulatory feature → sequence type edges (classified_as)
-"""
-
+import csv
 import gzip
-import os
-import tempfile
+from pathlib import Path
 
 import pytest
+import yaml
 
 from biocypher_metta.adapters.dmel.flybase_regulatory_adapter import (
     FlyBaseRegulatoryAdapter,
 )
+from biocypher_metta.neo4j_csv_writer import Neo4jCSVWriter
 
 # ---------------------------------------------------------------------------
 #  Fixture: synthetic GFF3 data
@@ -177,6 +170,55 @@ class TestRegulatoryRegionNodes:
         assert insulator[2]["so_term"] == "SO:0000627"
 
 
+class TestTfbsNodes:
+    def test_tfbs_properties(self, gff3_path):
+        adapter = FlyBaseRegulatoryAdapter(True, True, gff3_path, label="flybase_tfbs")
+        [(node_id, label, props)] = adapter.get_nodes()
+        assert node_id == "FLYBASE_TFBS:3R_3272_3476_dm6"
+        assert label == "tfbs"
+        assert props == {
+            "chr": "3R",
+            "start": 3272,
+            "end": 3476,
+            "taxon_id": 7227,
+            "source_id": "FBsf0000226205",
+            "source": "FlyBase",
+            "source_url": "https://flybase.org/",
+        }
+
+    def test_shared_site_preserves_each_gene_binding(self, tmp_path):
+        path = tmp_path / "shared.gff"
+        path.write_text(
+            "2L\tFlyBase\tTF_binding_site\t100\t120\t.\t.\t.\tID=FBsf1;bound_moiety=a:FBgn1\n"
+            "2L\tFlyBase\tTF_binding_site\t100\t120\t.\t.\t.\tID=FBsf2;bound_moiety=b:FBgn2\n"
+        )
+        nodes = FlyBaseRegulatoryAdapter(True, False, path, label="flybase_tfbs")
+        bindings = FlyBaseRegulatoryAdapter(True, False, path, label="flybase_gene_tfbs")
+        ontology = FlyBaseRegulatoryAdapter(True, False, path, label="flybase_regulatory_region_so")
+        site = "FLYBASE_TFBS:2L_100_120_dm6"
+        [(node_id, _, props)] = nodes.get_nodes()
+        assert node_id == site
+        assert props["source_id"] == "FBsf1"
+        assert "source" not in props
+        assert [edge[0] for edge in ontology.get_edges()] == [site]
+        assert [(s, t, p["tfbs_source_id"]) for s, t, _, p in bindings.get_edges()] == [
+            ("FlyBase:FBgn1", site, "FBsf1"),
+            ("FlyBase:FBgn2", site, "FBsf2"),
+        ]
+
+    def test_sites_without_id_or_bound_gene(self, tmp_path):
+        path = tmp_path / "unnamed.gff"
+        path.write_text(
+            "2L\tFlyBase\tTF_binding_site\t100\t120\t.\t.\t.\t.\n"
+            "2L\tFlyBase\tTF_binding_site\t200\t220\t.\t.\t.\t.\n"
+        )
+        nodes = FlyBaseRegulatoryAdapter(False, False, path, label="flybase_tfbs")
+        ontology = FlyBaseRegulatoryAdapter(False, False, path, label="flybase_regulatory_region_so")
+        ids = ["FLYBASE_TFBS:2L_100_120_dm6", "FLYBASE_TFBS:2L_200_220_dm6"]
+        assert list(nodes.get_nodes()) == [(site, "tfbs", {}) for site in ids]
+        assert [edge[0] for edge in ontology.get_edges()] == ids
+
+
 class TestGeneTfbsEdges:
     def test_gene_tfbs_edges(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
@@ -192,7 +234,7 @@ class TestGeneTfbsEdges:
         assert adapter.COORDINATES["source_assembly"] == "dm6"
         assert edge[1] == "FLYBASE_TFBS:3R_3272_3476_dm6"
         assert edge[2] == "gene_tfbs"
-        assert edge[3]["source_id"] == "FBsf0000226205"
+        assert edge[3]["tfbs_source_id"] == "FBsf0000226205"
 
 
 # ---------------------------------------------------------------------------
@@ -201,6 +243,22 @@ class TestGeneTfbsEdges:
 
 
 class TestRegulatoryFeatureSOEdges:
+    def test_missing_flybase_ids_do_not_create_empty_endpoints(self, tmp_path):
+        path = tmp_path / "missing.gff"
+        path.write_text(
+            "2L\tFlyBase\tinsulator\t100\t120\t.\t.\t.\t.\n"
+            "2L\tFlyBase\tregulatory_region\t200\t220\t.\t.\t.\tName=enhancer;associated_genes=a:FBgn1\n"
+        )
+        for label in (
+            "flybase_regulatory_region",
+            "flybase_enhancer",
+            "flybase_enhancer_gene",
+            "flybase_regulatory_region_so",
+        ):
+            adapter = FlyBaseRegulatoryAdapter(True, False, path, label=label)
+            assert not list(adapter.get_nodes())
+            assert not list(adapter.get_edges())
+
     def test_so_edges(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
             write_properties=True,
@@ -233,6 +291,37 @@ class TestRegulatoryFeatureSOEdges:
         tfbs_edges = [e for e in edges if e[1] == ("sequence_type", "SO_0000235")]
         assert len(tfbs_edges) == 1
         assert tfbs_edges[0][0] == "FLYBASE_TFBS:3R_3272_3476_dm6"
+
+
+@pytest.mark.filterwarnings("ignore:The 'preferred_id' field in schema config entry:DeprecationWarning")
+def test_neo4j_regulatory_endpoints(tmp_path, gff3_path):
+    config = Path(__file__).resolve().parents[1] / "config"
+    schema = yaml.safe_load((config / "primer_schema_config.yaml").read_text())
+    schema.update(yaml.safe_load((config / "dmel/dmel_schema_config.yaml").read_text()))
+    schema_path = tmp_path / "schema.yaml"
+    schema_path.write_text(yaml.safe_dump(schema, sort_keys=False))
+    writer = Neo4jCSVWriter(str(schema_path), str(config / "biocypher_config.yaml"), tmp_path)
+    for label in ("flybase_enhancer", "flybase_regulatory_region", "flybase_tfbs"):
+        adapter = FlyBaseRegulatoryAdapter(True, True, gff3_path, label=label)
+        writer.write_nodes(adapter.get_nodes())
+    for label in ("flybase_regulatory_region_so", "flybase_gene_tfbs"):
+        adapter = FlyBaseRegulatoryAdapter(True, True, gff3_path, label=label)
+        writer.write_edges(adapter.get_edges())
+
+    def rows(filename):
+        with (tmp_path / filename).open() as handle:
+            return list(csv.DictReader(handle, delimiter="|"))
+
+    for label in ("enhancer", "regulatory_region", "tfbs"):
+        nodes = rows(f"nodes_{label}.csv")
+        edges = rows(f"edges_{label}_classified_as_sequence_type.csv")
+        assert sorted(e["source_id"] for e in edges) == sorted(n["id"] for n in nodes)
+
+    [binding] = rows("edges_gene_binds_to_tfbs.csv")
+    [site] = rows("nodes_tfbs.csv")
+    assert binding["source_id"] == "FBGN0002573"
+    assert binding["tfbs_source_id"] == site["source_id"] == "FBsf0000226205"
+    assert binding["target_id"] == site["id"] == "3R_3272_3476_DM6"
 
 
 # ---------------------------------------------------------------------------

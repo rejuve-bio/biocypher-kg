@@ -1124,7 +1124,7 @@ dmel gene to transcription binding site association:
     A gene binds_to TFBS edge derived from the bound_moiety attribute
     of TF_binding_site records in the FlyBase GFF3.
   properties:
-    source_id:
+    tfbs_source_id:
       type: str
       description: Original FlyBase FBsf ID for the TF_binding_site record
   kgx_properties:
@@ -1140,7 +1140,7 @@ dmel regulatory feature to sequence type:
   input_label: regulatory_feature_classified_as
   output_label: classified_as
   biolink_predicate: biolink:classified_as
-  source: regulatory region
+  source: [regulatory region, enhancer]
   target: sequence type
   description: >
     Links a FlyBase regulatory feature to its corresponding Sequence
@@ -1162,7 +1162,7 @@ dmel tfbs to sequence type:
   input_label: tfbs_classified_as
   output_label: classified_as
   biolink_predicate: biolink:classified_as
-  source: transcription binding site
+  source: tfbs
   target: sequence type
   description: >
     Links a FlyBase TFBS to its corresponding Sequence
