@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from biocypher_metta.adapters.epd_adapter import EPDAdapter
+from biocypher_metta.adapters.epd_adapter import EPDAdapter, SUPPORTED_ASSEMBLY
 
 SAMPLES_DIR = Path(__file__).resolve().parent.parent / "samples"
 
@@ -38,6 +38,7 @@ def _adapter(species, bed, taxon_id, label, **kwargs):
         filepath=str(SAMPLES_DIR / species / "epd" / bed),
         label=label,
         taxon_id=taxon_id,
+        assembly=SUPPORTED_ASSEMBLY[taxon_id],
         write_properties=True,
         add_provenance=True,
         **kwargs,
