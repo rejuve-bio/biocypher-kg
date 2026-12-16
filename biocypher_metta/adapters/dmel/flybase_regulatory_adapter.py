@@ -15,7 +15,7 @@ Parses the whole-genome GFF3 from FlyBase and produces:
   - **Regulatory feature → SO edges** typing each feature to its
     Sequence Ontology term.
 
-Source: https://s3ftp.flybase.org/genomes/Drosophila_melanogaster/current/gff/
+Source: https://s3ftp.flybase.org/releases/FB2026_03/dmel_r6.69/gff/
 """
 
 import gzip
@@ -50,6 +50,26 @@ _ATTR_RE = re.compile(r"([^;=]+)=([^;]*)")
 def _parse_attributes(attr_str: str) -> Dict[str, str]:
     """Parse a GFF3 attributes column into a dict."""
     return dict(_ATTR_RE.findall(attr_str))
+
+
+def parse_regulatory_feature(line: str):
+    """Parse a GFF3 row supported by both the adapter and the sample generator."""
+    parts = line.rstrip("\r\n").split("\t")
+    if len(parts) < 9 or parts[0] not in VALID_CHROMOSOMES or parts[2] not in SO_TERM_MAP:
+        return None
+    attrs = _parse_attributes(parts[8])
+    # Only TFBS nodes can be identified by coordinates alone.
+    if parts[2] != "TF_binding_site" and not attrs.get("ID"):
+        return None
+    return parts[0], parts[1], parts[2], int(parts[3]), int(parts[4]), attrs
+
+
+def is_enhancer(feat: str, attrs: Dict[str, str]) -> bool:
+    return (
+        feat == "regulatory_region"
+        and "enhancer" in attrs.get("Name", "").lower()
+        and bool(attrs.get("associated_genes"))
+    )
 
 
 def _parse_library(attrs: Dict[str, str]) -> Optional[str]:
@@ -136,41 +156,15 @@ class FlyBaseRegulatoryAdapter(Adapter):
         region_id = build_regulatory_region_id(chrom, start, end, self.DMEL_ASSEMBLY)
         return f"FLYBASE_TFBS:{region_id}"
 
-    @staticmethod
-    def _is_enhancer(feat: str, attrs: Dict[str, str]) -> bool:
-        return (
-            feat == "regulatory_region"
-            and "enhancer" in attrs.get("Name", "").lower()
-            and bool(attrs.get("associated_genes"))
-        )
-
     def _iter_features(self):
         """Yield (chr, source, feature_type, start, end, attrs_dict) tuples."""
         with _open_gff3(self.filepath) as fh:
             for line in fh:
-                line = line.rstrip("\r\n")
-                if not line or line.startswith("#"):
-                    continue
-                parts = line.split("\t")
-                if len(parts) < 9:
-                    continue
-
-                chrom = parts[0]
-                if chrom not in VALID_CHROMOSOMES:
-                    continue
-
-                feature_type = parts[2]
-                if feature_type not in SO_TERM_MAP:
-                    continue
-
-                start = int(parts[3])
-                end = int(parts[4])
-                attrs = _parse_attributes(parts[8])
-                # Only TFBS nodes can be identified by coordinates alone.
-                if feature_type != "TF_binding_site" and not attrs.get("ID"):
-                    continue
-
-                yield chrom, parts[1], feature_type, start, end, attrs
+                if line.startswith("##FASTA"):
+                    break
+                feature = parse_regulatory_feature(line)
+                if feature:
+                    yield feature
 
     # ------------------------------------------------------------------
     #  Public API: get_nodes / get_edges
@@ -201,7 +195,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
         """
         seen = set()
         for chrom, _src, feat, start, end, attrs in self._iter_features():
-            if not self._is_enhancer(feat, attrs):
+            if not is_enhancer(feat, attrs):
                 continue
 
             fb_id = attrs["ID"]
@@ -230,7 +224,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
         (comma-separated when multiple).
         """
         for chrom, _src, feat, start, end, attrs in self._iter_features():
-            if not self._is_enhancer(feat, attrs):
+            if not is_enhancer(feat, attrs):
                 continue
 
             fb_id = attrs["ID"]
@@ -272,7 +266,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
         """
         seen = set()
         for chrom, _src, feat, start, end, attrs in self._iter_features():
-            if feat == "TF_binding_site" or self._is_enhancer(feat, attrs):
+            if feat == "TF_binding_site" or is_enhancer(feat, attrs):
                 continue
 
             fb_id = attrs["ID"]
@@ -370,7 +364,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
                 edge_label = "tfbs_classified_as"
             else:
                 node_id = f"FlyBase:{attrs['ID']}"
-                label = "enhancer" if self._is_enhancer(feat, attrs) else "regulatory_region"
+                label = "enhancer" if is_enhancer(feat, attrs) else "regulatory_region"
                 source = (label, node_id)
                 edge_label = "regulatory_feature_classified_as"
 

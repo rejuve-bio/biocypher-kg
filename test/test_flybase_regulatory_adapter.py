@@ -38,6 +38,63 @@ def gff3_path(tmp_path):
     return str(path)
 
 
+def test_sample_filter_requires_all_gene_endpoints(tmp_path, gff3_path):
+    from scripts.generate_connected_sample import filter_flybase_regulatory_gff
+
+    gtf = tmp_path / "sample.gtf"
+    gtf.write_text(
+        '2L\tFlyBase\tgene\t1\t10\t.\t+\t.\tgene_id "FBgn0003448";\n'
+        '2L\tFlyBase\tgene\t11\t20\t.\t+\t.\tgene_id "FBgn0261560";\n'
+    )
+    sample = tmp_path / "filtered.gff.gz"
+    count = filter_flybase_regulatory_gff(gff3_path, sample, gtf)
+    with gzip.open(sample, "rt") as handle:
+        filtered = handle.read()
+    assert count == 4
+    assert filtered.startswith("##gff-version 3\n##genome-build FlyBase r6.69\n")
+    assert "test_enhancer_region" in filtered
+    assert "another_enhancer_dual" not in filtered
+    assert "TF_binding_site" not in filtered
+    assert "scaffold_123" not in filtered
+
+
+def test_regulatory_sample_is_connected():
+    root = Path(__file__).resolve().parents[1]
+    config = yaml.safe_load((root / "config/dmel/dmel_adapters_config_sample.yaml").read_text())
+    sample = root / config["input_dir"]
+    gtf = sample / config["gencode_gene"]["adapter"]["args"]["filepath"]
+    with gzip.open(gtf, "rt") as handle:
+        genes = {
+            "FlyBase:" + line.split('gene_id "')[1].split('"')[0]
+            for line in handle if "\tgene\t" in line
+        }
+
+    nodes, edges = {}, {}
+    for entry in config.values():
+        if not isinstance(entry, dict) or entry.get("outdir") != "flybase_regulatory":
+            continue
+        args = entry["adapter"]["args"].copy()
+        args["filepath"] = sample / args["filepath"]
+        adapter = FlyBaseRegulatoryAdapter(True, True, **args)
+        if entry["nodes"]:
+            for node_id, label, _ in adapter.get_nodes():
+                nodes[node_id] = label
+        if entry["edges"]:
+            for source, target, label, _ in adapter.get_edges():
+                edges.setdefault(label, []).append((source, target))
+
+    assert set(nodes.values()) == {"enhancer", "regulatory_region", "tfbs"}
+    for enhancer, gene in edges["enhancer_gene"]:
+        assert nodes[enhancer] == "enhancer" and gene in genes
+    for gene, site in edges["gene_tfbs"]:
+        assert gene in genes and nodes[site] == "tfbs"
+    classified = edges["regulatory_feature_classified_as"] + edges["tfbs_classified_as"]
+    assert {s[1] if isinstance(s, tuple) else s for s, _ in classified} == set(nodes)
+    assert {t[1] for _, t in classified} == {
+        "SO_0000235", "SO_0000627", "SO_0000410", "SO_0005836", "SO_0000315",
+    }
+
+
 # ---------------------------------------------------------------------------
 #  Tests: Enhancer nodes
 # ---------------------------------------------------------------------------
