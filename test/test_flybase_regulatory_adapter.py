@@ -2,6 +2,8 @@
 
 import csv
 import gzip
+import io
+import tarfile
 from pathlib import Path
 
 import pytest
@@ -9,6 +11,7 @@ import yaml
 
 from biocypher_metta.adapters.dmel.flybase_regulatory_adapter import (
     FlyBaseRegulatoryAdapter,
+    _open_gff3,
 )
 from biocypher_metta.neo4j_csv_writer import Neo4jCSVWriter
 
@@ -38,6 +41,41 @@ def gff3_path(tmp_path):
     return str(path)
 
 
+def test_tar_member_and_archive_close_after_partial_read(tmp_path, monkeypatch):
+    path = tmp_path / "flybase.gff.gz"
+    with tarfile.open(path, "w:gz") as archive:
+        data = SAMPLE_GFF3.encode()
+        member = tarfile.TarInfo("release/dmel-all.gff")
+        member.size = len(data)
+        archive.addfile(member, io.BytesIO(data))
+
+    archive = tarfile.open(path, "r:gz")
+    monkeypatch.setattr(tarfile, "open", lambda *args, **kwargs: archive)
+    with _open_gff3(path) as stream:
+        assert stream.readline() == "##gff-version 3\n"
+    assert stream.closed
+    assert archive.closed
+
+
+def test_archive_without_gff_fails_explicitly(tmp_path):
+    path = tmp_path / "empty.gff.gz"
+    with tarfile.open(path, "w:gz") as archive:
+        archive.addfile(tarfile.TarInfo("README"))
+    with pytest.raises(ValueError, match="GFF"):
+        with _open_gff3(path):
+            pass
+
+
+def test_gff_open_propagates_io_errors(tmp_path, monkeypatch):
+    def fail(*args, **kwargs):
+        raise PermissionError("archive access denied")
+
+    monkeypatch.setattr(tarfile, "open", fail)
+    with pytest.raises(PermissionError, match="archive access denied"):
+        with _open_gff3(tmp_path / "denied.gff.gz"):
+            pass
+
+
 def test_sample_filter_requires_all_gene_endpoints(tmp_path, gff3_path):
     from scripts.generate_connected_sample import filter_flybase_regulatory_gff
 
@@ -46,6 +84,11 @@ def test_sample_filter_requires_all_gene_endpoints(tmp_path, gff3_path):
         '2L\tFlyBase\tgene\t1\t10\t.\t+\t.\tgene_id "FBgn0003448";\n'
         '2L\tFlyBase\tgene\t11\t20\t.\t+\t.\tgene_id "FBgn0261560";\n'
     )
+    with gzip.open(gff3_path, "at") as handle:
+        handle.write(
+            "2L\tFlyBase\tTF_binding_site\t100\t105\t.\t.\t.\t"
+            "ID=FBsf1;bound_moiety=sens:FBgn0002573,sna:FBgn0003448\n"
+        )
     sample = tmp_path / "filtered.gff.gz"
     count = filter_flybase_regulatory_gff(gff3_path, sample, gtf)
     with gzip.open(sample, "rt") as handle:
@@ -84,6 +127,9 @@ def test_regulatory_sample_is_connected():
                 edges.setdefault(label, []).append((source, target))
 
     assert set(nodes.values()) == {"enhancer", "regulatory_region", "tfbs"}
+    schema = yaml.safe_load((root / "data_source_schemas/dmel/FlyBase.yaml").read_text())
+    assert set(nodes.values()) <= {node["input_label"] for node in schema["nodes"].values()}
+    assert set(edges) <= {edge["input_label"] for edge in schema["relationships"].values()}
     for enhancer, gene in edges["enhancer_gene"]:
         assert nodes[enhancer] == "enhancer" and gene in genes
     for gene, site in edges["gene_tfbs"]:
@@ -101,6 +147,19 @@ def test_regulatory_sample_is_connected():
 
 
 class TestEnhancerNodes:
+    def test_capitalized_enhancer_remains_a_regulatory_region(self, tmp_path):
+        path = tmp_path / "regions.gff"
+        path.write_text(
+            "2L\tREDfly_CRMs\tregulatory_region\t15731038\t15733081\t.\t.\t.\t"
+            "ID=FBsf0000435800;Name=CycE_Enhancer;associated_genes=CycE:FBgn0010382\n"
+        )
+        regions = FlyBaseRegulatoryAdapter(False, False, path, label="flybase_regulatory_region")
+        enhancers = FlyBaseRegulatoryAdapter(False, False, path, label="flybase_enhancer")
+        links = FlyBaseRegulatoryAdapter(False, False, path, label="flybase_enhancer_gene")
+        assert list(regions.get_nodes()) == [("FlyBase:FBsf0000435800", "regulatory_region", {})]
+        assert not list(enhancers.get_nodes())
+        assert not list(links.get_edges())
+
     def test_enhancer_nodes_emitted(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
             write_properties=True,
@@ -277,6 +336,23 @@ class TestTfbsNodes:
 
 
 class TestGeneTfbsEdges:
+    def test_multiple_bound_genes_share_one_site(self, tmp_path):
+        path = tmp_path / "multiple.gff"
+        path.write_text(
+            "2L\tmE1_TFBS_HSA\tTF_binding_site\t4980\t6482\t.\t.\t.\t"
+            "ID=FBsf0000343845;bound_moiety=gt:FBgn0001150,twi:FBgn0003900,"
+            "invalid,FBgn0288966,gt:FBgn0001150\n"
+        )
+        adapter = FlyBaseRegulatoryAdapter(True, True, path, label="flybase_gene_tfbs")
+        edges = list(adapter.get_edges())
+        assert [edge[0] for edge in edges] == [
+            "FlyBase:FBgn0001150", "FlyBase:FBgn0003900", "FlyBase:FBgn0288966",
+        ]
+        for _, site, label, props in edges:
+            assert site == "FLYBASE_TFBS:2L_4980_6482_dm6"
+            assert label == "gene_tfbs"
+            assert props["tfbs_source_id"] == "FBsf0000343845"
+
     def test_gene_tfbs_edges(self, gff3_path):
         adapter = FlyBaseRegulatoryAdapter(
             write_properties=True,

@@ -19,19 +19,16 @@ Source: https://s3ftp.flybase.org/releases/FB2026_03/dmel_r6.69/gff/
 """
 
 import gzip
-import logging
 import re
 import tarfile
+from contextlib import contextmanager
 from io import TextIOWrapper
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, Iterator, Optional, Set, TextIO
 
 from biocypher_metta.adapters import Adapter
 from biocypher_metta.adapters.helpers import build_regulatory_region_id
 
-logger = logging.getLogger(__name__)
-
-# Main chromosome arms only (per issue scope).
 VALID_CHROMOSOMES: Set[str] = {"2L", "2R", "3L", "3R", "4", "X", "Y"}
 
 # SO terms for the five regulatory feature types in scope.
@@ -65,11 +62,22 @@ def parse_regulatory_feature(line: str):
 
 
 def is_enhancer(feat: str, attrs: Dict[str, str]) -> bool:
+    """The case-sensitive FlyBase Name filter selects 121 enhancers in r6.69."""
     return (
         feat == "regulatory_region"
-        and "enhancer" in attrs.get("Name", "").lower()
+        and "enhancer" in attrs.get("Name", "")
         and bool(attrs.get("associated_genes"))
     )
+
+
+def flybase_gene_ids(value: str) -> Iterator[str]:
+    """Yield distinct gene IDs in record order from a comma-separated GFF attribute."""
+    seen = set()
+    for entry in value.split(","):
+        gene_id = entry.rsplit(":", 1)[-1].strip()
+        if gene_id not in seen and re.fullmatch(r"FBgn[0-9]+", gene_id):
+            seen.add(gene_id)
+            yield gene_id
 
 
 def _parse_library(attrs: Dict[str, str]) -> Optional[str]:
@@ -80,32 +88,28 @@ def _parse_library(attrs: Dict[str, str]) -> Optional[str]:
     return raw
 
 
-def _open_gff3(filepath: str):
-    """
-    Transparently open a FlyBase GFF3 file that may be:
-      - a plain .gff file
-      - a gzip-compressed .gff.gz
-      - a gzipped *tarball* containing a single .gff member (FlyBase default)
-    """
-    path = Path(filepath)
-    # Try tarball first (FlyBase ships .gff.gz as a gzipped tar).
+@contextmanager
+def _open_gff3(filepath: str) -> Iterator[TextIO]:
+    """Open plain GFF3, gzip text, or the tar archive FlyBase ships as .gff.gz."""
+    if Path(filepath).suffix not in {".gz", ".tgz"}:
+        with open(filepath, encoding="utf-8") as stream:
+            yield stream
+        return
+
     try:
-        tf = tarfile.open(filepath, "r:gz")
-        members = tf.getmembers()
-        gff_members = [m for m in members if m.name.endswith(".gff")]
-        if gff_members:
-            f = tf.extractfile(gff_members[0])
-            return TextIOWrapper(f, encoding="utf-8")
-        tf.close()
-    except (tarfile.TarError, Exception):
-        pass
+        archive = tarfile.open(filepath, "r:gz")
+    except tarfile.ReadError:
+        with gzip.open(filepath, "rt", encoding="utf-8") as stream:
+            yield stream
+        return
 
-    # Fallback: plain gzip.
-    if str(path).endswith(".gz"):
-        return gzip.open(filepath, "rt", encoding="utf-8")
-
-    # Plain text.
-    return open(filepath, "r", encoding="utf-8")
+    with archive:
+        for member in archive:
+            if member.isfile() and member.name.endswith((".gff", ".gff3")):
+                with TextIOWrapper(archive.extractfile(member), encoding="utf-8") as stream:
+                    yield stream
+                return
+        raise ValueError(f"No GFF file in FlyBase archive {filepath}")
 
 
 class FlyBaseRegulatoryAdapter(Adapter):
@@ -223,6 +227,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
         ``associated_genes`` value format: ``gene_symbol:FBgnXXXXXXX``
         (comma-separated when multiple).
         """
+        edge_label = "enhancer_gene"
         for chrom, _src, feat, start, end, attrs in self._iter_features():
             if not is_enhancer(feat, attrs):
                 continue
@@ -230,17 +235,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
             fb_id = attrs["ID"]
             enhancer_id = f"FlyBase:{fb_id}"
 
-            # Parse associated_genes — comma-separated, each is symbol:FBgnXXX
-            for gene_entry in attrs["associated_genes"].split(","):
-                gene_entry = gene_entry.strip()
-                if ":" in gene_entry:
-                    fbgn = gene_entry.split(":")[-1].strip()
-                else:
-                    fbgn = gene_entry.strip()
-
-                if not fbgn.startswith("FBgn"):
-                    continue
-
+            for fbgn in flybase_gene_ids(attrs["associated_genes"]):
                 gene_id = f"FlyBase:{fbgn}"
                 props = {}
                 if self.write_properties:
@@ -250,7 +245,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
                         props["source"] = self.source
                         props["source_url"] = self.source_url
 
-                yield enhancer_id, gene_id, "enhancer_gene", props
+                yield enhancer_id, gene_id, edge_label, props
 
     # ------------------------------------------------------------------
     #  Regulatory region nodes (excludes TF_binding_site and enhancers)
@@ -297,6 +292,7 @@ class FlyBaseRegulatoryAdapter(Adapter):
 
     def _tfbs_nodes(self):
         """Emit each interval once, using the first record for site properties."""
+        node_label = "tfbs"
         seen = set()
         for chrom, _src, feat, start, end, attrs in self._iter_features():
             if feat != "TF_binding_site":
@@ -315,28 +311,15 @@ class FlyBaseRegulatoryAdapter(Adapter):
                 if self.add_provenance:
                     props.update(source=self.source, source_url=self.source_url)
 
-            yield node_id, "tfbs", props
+            yield node_id, node_label, props
 
     def _gene_tfbs_edges(self):
         """Link each bound_moiety gene to the binding site's dm6 interval."""
+        edge_label = "gene_tfbs"
         for chrom, _src, feat, start, end, attrs in self._iter_features():
             if feat != "TF_binding_site":
                 continue
 
-            bound = attrs.get("bound_moiety", "")
-            if not bound:
-                continue
-
-            # bound_moiety format: gene_symbol:FBgnXXXXXXX
-            if ":" in bound:
-                fbgn = bound.split(":")[-1].strip()
-            else:
-                fbgn = bound.strip()
-
-            if not fbgn.startswith("FBgn"):
-                continue
-
-            gene_id = f"FlyBase:{fbgn}"
             tfbs_id = self._tfbs_id(chrom, start, end)
 
             props = {}
@@ -349,7 +332,8 @@ class FlyBaseRegulatoryAdapter(Adapter):
                     props["source"] = self.source
                     props["source_url"] = self.source_url
 
-            yield gene_id, tfbs_id, "gene_tfbs", props
+            for fbgn in flybase_gene_ids(attrs.get("bound_moiety", "")):
+                yield f"FlyBase:{fbgn}", tfbs_id, edge_label, props.copy()
 
     # ------------------------------------------------------------------
     #  Regulatory feature → sequence type edges

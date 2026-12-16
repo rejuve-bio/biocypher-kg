@@ -230,8 +230,8 @@ dmel enhancer:
   input_label: enhancer
   inherit_properties: true
   description: >
-    A FlyBase regulatory_region entry whose Name contains 'enhancer' and
-    carries an associated_genes attribute.  ~121 entries in r6.69.
+    A FlyBase regulatory_region entry whose Name contains the lowercase
+    substring 'enhancer' and carries an associated_genes attribute.
   properties:
     name:
       type: str
@@ -1121,9 +1121,12 @@ dmel gene to transcription binding site association:
   target: tfbs
   inherit_properties: true
   description: >
-    A gene binds_to TFBS edge derived from the bound_moiety attribute
-    of TF_binding_site records in the FlyBase GFF3.
+    One binding edge per distinct gene in a FlyBase TF_binding_site
+    record's bound_moiety attribute.
   properties:
+    taxon_id:
+      type: int
+      biolink: taxon
     tfbs_source_id:
       type: str
       description: Original FlyBase FBsf ID for the TF_binding_site record

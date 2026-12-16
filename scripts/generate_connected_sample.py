@@ -796,7 +796,7 @@ def filter_gtf(input_path, output_path, gene_ids):
 def filter_flybase_regulatory_gff(input_path, output_path, gtf_path, per_type=3):
     """Keep examples of each regulatory feature, with all gene edges in the sample GTF."""
     from biocypher_metta.adapters.dmel.flybase_regulatory_adapter import (
-        SO_TERM_MAP, _open_gff3, is_enhancer, parse_regulatory_feature,
+        SO_TERM_MAP, _open_gff3, flybase_gene_ids, is_enhancer, parse_regulatory_feature,
     )
 
     gene_ids = set()
@@ -825,7 +825,7 @@ def filter_flybase_regulatory_gff(input_path, output_path, gtf_path, per_type=3)
                 continue
             if kind in ("enhancer", "TF_binding_site"):
                 key = "associated_genes" if kind == "enhancer" else "bound_moiety"
-                genes = set(FBGN_RE.findall(attrs.get(key, "")))
+                genes = set(flybase_gene_ids(attrs.get(key, "")))
                 if not genes or not genes <= gene_ids:
                     continue
             fout.write(line)
