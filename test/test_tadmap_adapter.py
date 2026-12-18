@@ -52,9 +52,9 @@ def test_dmel_edges_point_to_the_node_ids(tmp_path):
     node_ids = {n[0] for n in _adapter(tmp_path, DMEL, "tad", 7227, biosample_stable_id="FBtc0000001").get_nodes()}
     edges = list(_adapter(tmp_path, DMEL, "in_tad_region", 7227, biosample_stable_id="FBtc0000001").get_edges())
     assert [(s, t) for s, t, _, _ in edges] == [
-        ("FlyBase:FBGN0002121", "SO:2L_7717_17449_dm6_7227_FBtc0000001"),
-        ("FlyBase:FBGN0000001", "SO:X_101_200_dm6_7227_FBtc0000001"),
-        ("FlyBase:FBGN0000002", "SO:X_101_200_dm6_7227_FBtc0000001"),
+        ("FlyBase:FBgn0002121", "SO:2L_7717_17449_dm6_7227_FBtc0000001"),
+        ("FlyBase:FBgn0000001", "SO:X_101_200_dm6_7227_FBtc0000001"),
+        ("FlyBase:FBgn0000002", "SO:X_101_200_dm6_7227_FBtc0000001"),
     ]
     assert {t for _, t, _, _ in edges} <= node_ids
     props = [p for _, _, _, p in edges]

@@ -164,9 +164,11 @@ class TADMapAdapter(Adapter):
             genes = []
             for gene in genes_info:
                 try:
-                    gene_id = gene.split('|')[1].split(':')[1].upper()
+                    gene_id = gene.split('|')[1].split(':')[1]
                 except IndexError:
                     continue
+                if self.taxon_id == 9606:
+                    gene_id = gene_id.upper()   # FlyBase ids keep their case (FBgn), as the gene nodes do
                 genes.append(f"{Adapter.CURIE_PREFIX[self.taxon_id]}:{gene_id}")
 
             tad_id = self._tad_id(chr, start, end)

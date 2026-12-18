@@ -101,8 +101,10 @@ def random_like(query, target_iv, rng):
 def read_pairs(path):
     pairs, genes = set(), set()
     with open(path) as fh:
-        next(fh)
         for row in fh:
+            # skip the '#' provenance lines, blank lines and the 'tad,genelist' header
+            if not row.strip() or row.startswith(("#", "tad,")):
+                continue
             _, gl = row.rstrip("\n").split(",", 1)
             ids = sorted({g.split("|")[1].split(":", 1)[1] for g in gl.split(";") if g})
             genes.update(ids)
