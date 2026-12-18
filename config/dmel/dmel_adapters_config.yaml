@@ -1362,6 +1362,7 @@ epd_promoter:
       label: promoter
       type: promoter
       taxon_id: 7227
+      assembly: dm6
   outdir: epd
   nodes: True
   edges: False
@@ -1376,6 +1377,7 @@ epd_promoter_regulates_gene:
       label: promoter_gene
       type: promoter_gene
       taxon_id: 7227
+      assembly: dm6
   outdir: epd
   nodes: False
   edges: True
@@ -1577,5 +1579,119 @@ tadmap_gene_s2rplus:
       taxon_id: 7227
       biosample_stable_id: FBtc0000150
   outdir: tadmap/s2rplus
+  nodes: False
+  edges: True
+
+tfbs_transcription_factor_binding_site:
+  adapter:
+    module: biocypher_metta.adapters.tfbs_adapter
+    cls: TfbsAdapter
+    args:
+      filepath: encode/modern_dmel_tfbs.tsv
+      tf_map_path: encode/modern_tf_fbgn_map.tsv
+      input_format: modern_tsv
+      assembly: dm6
+      gene_prefix: FlyBase
+      score_column: signalValue
+      score_transform: log10
+      label: tfbs
+      taxon_id: 7227
+      source: ENCODE modERN
+      source_url: https://www.encodeproject.org/
+  outdir: tfbs
+  nodes: True
+  edges: False
+
+tfbs_gene_association:
+  adapter:
+    module: biocypher_metta.adapters.tfbs_adapter
+    cls: TfbsAdapter
+    args:
+      filepath: encode/modern_dmel_tfbs.tsv
+      tf_map_path: encode/modern_tf_fbgn_map.tsv
+      input_format: modern_tsv
+      assembly: dm6
+      gene_prefix: FlyBase
+      score_column: signalValue
+      score_transform: log10
+      label: gene_tfbs
+      taxon_id: 7227
+      source: ENCODE modERN
+      source_url: https://www.encodeproject.org/
+  outdir: tfbs
+  nodes: False
+  edges: True
+
+# ---------- FlyBase regulatory annotation ----------
+
+dmel_flybase_enhancer_nodes:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_enhancer
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: True
+  edges: False
+
+dmel_flybase_enhancer_gene_edges:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_enhancer_gene
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: False
+  edges: True
+
+dmel_flybase_regulatory_region_nodes:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_regulatory_region
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: True
+  edges: False
+
+dmel_flybase_tfbs_nodes:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_tfbs
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: True
+  edges: False
+
+dmel_flybase_regulatory_region_so_edges:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_regulatory_region_so
+      taxon_id: 7227
+  outdir: flybase_regulatory
+  nodes: False
+  edges: True
+
+dmel_flybase_gene_tfbs_edges:
+  adapter:
+    module: biocypher_metta.adapters.dmel.flybase_regulatory_adapter
+    cls: FlyBaseRegulatoryAdapter
+    args:
+      filepath: flybase/dmel-all-r6.69.gff.gz
+      label: flybase_gene_tfbs
+      taxon_id: 7227
+  outdir: flybase_regulatory
   nodes: False
   edges: True

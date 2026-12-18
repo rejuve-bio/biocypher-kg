@@ -83,7 +83,7 @@ flybase:
   # current only holds the newest release, so these file names disappear from it
   # as soon as FlyBase publishes the next one. To move to a newer release, change
   # FB2026_03 and fb_2026_03 everywhere below (and in the dmel adapters config).
-  # The release (fb_2026_03) is parsed from the filename for every FlyBase file.
+  # The GFF filename follows the genome release (r6.69 for FB2026_03).
   version: {strategy: url_regex, pattern: 'fb_(\d{4}_\d{2})', vtype: date}
   source_url: https://flybase.org/
   extract: false
@@ -112,6 +112,7 @@ flybase:
     - https://s3ftp.flybase.org/releases/FB2026_03/precomputed_files/references/fbrf_pmid_pmcid_doi_fb_2026_03.tsv.gz
     - https://s3ftp.flybase.org/releases/FB2026_03/precomputed_files/go/gene_association.fb.gz  # GOA (GO annotation)
     - https://s3ftp.flybase.org/releases/FB2026_03/precomputed_files/synonyms/fb_synonym_fb_2026_03.tsv.gz
+    - https://s3ftp.flybase.org/releases/FB2026_03/dmel_r6.69/gff/dmel-all-r6.69.gff.gz
   # fbal_to_fbgn stays in flybase/: the allele adapters read it from there.
   move_to:
     - fb_synonym_fb_2026_03.tsv.gz: ./aux_files/dmel/
@@ -136,6 +137,7 @@ flybase:
     physical_interactions_mitab: {pattern: "flybase/physical_interactions_mitab_fb_*.tsv.gz", stable_name: "flybase/physical_interactions_mitab.tsv.gz"}
     scrna_seq_gene_expression: {pattern: "flybase/scRNA-Seq_gene_expression_fb_*.tsv.gz", stable_name: "flybase/scRNA-Seq_gene_expression_fb.tsv.gz"}
     signaling_pathway_group_data: {pattern: "flybase/signaling_pathway_group_data_fb_*.tsv.gz", stable_name: "flybase/signaling_pathway_group_data.tsv.gz"}
+    dmel_gff: {pattern: "flybase/dmel-all-r6.69.gff.gz", stable_name: "flybase/dmel-all-r6.69.gff.gz"}
 
 reactome:
   name: Reactome
@@ -217,3 +219,15 @@ tadmap:  # TAD gene sets built in house from GEO TAD calls -- not download-manag
   local_files:
     tadmap_kc167: {pattern: "tadmap/tad_geneset_dmel_Kc167_GSE89112.csv", stable_name: "tadmap/tad_geneset_dmel_Kc167_GSE89112.csv"}
     tadmap_s2rplus: {pattern: "tadmap/tad_geneset_dmel_S2Rplus_GSE101317.csv", stable_name: "tadmap/tad_geneset_dmel_S2Rplus_GSE101317.csv"}
+
+# Provision these files manually using scripts/encode/ and scripts/tfbs/.
+# See section 1 of docs/tfbs_motif_dif_jaspar_REPRODUCIBILITY.md.
+encode_modern_tfbs:
+  name: ENCODE modERN TFBS
+  description: >-
+    Transcription factor binding sites from ENCODE modERN for D. melanogaster.
+    Edges use log10(signalValue). The full peak table uses -1 for every pValue.
+  source_url: https://www.encodeproject.org/
+  local_files:
+    modern_dmel_tfbs: {pattern: "encode/modern_dmel_tfbs.tsv", stable_name: "encode/modern_dmel_tfbs.tsv"}
+    modern_tf_fbgn_map: {pattern: "encode/modern_tf_fbgn_map.tsv", stable_name: "encode/modern_tf_fbgn_map.tsv"}
