@@ -1642,3 +1642,32 @@ dmel_flybase_gene_tfbs_edges:
   outdir: flybase_regulatory
   nodes: False
   edges: True
+jaspar_motif:
+  adapter:
+    module: biocypher_metta.adapters.jaspar_motif_adapter
+    cls: JasparMotifAdapter
+    args:
+      filepath: jaspar/dmel_jaspar_v4.meme
+      motif_map_path: jaspar/dmel_motif_map_v4.tsv
+      label: motif
+      taxon_id: 7227
+  outdir: jaspar
+  nodes: True
+  edges: False
+
+motif_diff_tf_snp:                  # snp -> motif (TF gene) edges, MotifDiff output merged into one file
+  adapter:
+    module: biocypher_metta.adapters.motif_diff_adapter
+    cls: MotifDiffAdapter
+    args:
+      filepath: motif_diff/_mono_probNorm_average.diff
+      motif_map_path: jaspar/dmel_motif_map_v4.tsv
+      label: tf_snp
+      taxon_id: 7227
+      threshold: 0.001
+      variant_prefix: "EVA:"        # must match EVAAdapter node ids ('EVA:<rsid>', lowercase e.g. EVA:rs123)
+      uppercase_variant: false
+      gene_prefix: ""               # gene ids are bare 'FBgn...'
+  outdir: MotifDiff
+  nodes: False
+  edges: True
