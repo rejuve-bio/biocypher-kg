@@ -217,7 +217,3 @@ docker/compose.species.yml
 
 # Claude Code local session/config data
 .claude/
-
-# Reactome full reaction exporter (72 MB+ — generate via `export-reactome` CLI command)
-
-data/reactome_reaction_exporter_All_species.txt

@@ -385,14 +385,15 @@ download: check-uv
 download-direct: check-uv
 	@if [ -z "$(OUTPUT_DIR)" ]; then \
 		echo "❌ Error: OUTPUT_DIR is required"; \
-		echo "Usage: make download-direct OUTPUT_DIR=./input [CONFIG_FILE=./config/hsa/hsa_data_source_config.yaml] [SOURCE=<source_name>]"; \
+		echo "Usage: make download-direct OUTPUT_DIR=./input [CONFIG_FILE=./config/hsa/hsa_data_source_config.yaml] [SOURCE=<source_name>] [REACTOME_EXPORT=ask|auto|manual|skip]"; \
 		exit 1; \
 	fi
 	@export PATH="$$HOME/.local/bin:$$PATH"; \
 	uv run python -m biocypher_dataset_downloader.download_data \
 		--output-dir "$(OUTPUT_DIR)" \
 		--config-file "$(if $(CONFIG_FILE),$(CONFIG_FILE),./config/hsa/hsa_data_source_config.yaml)" \
-		$(if $(SOURCE),--source "$(SOURCE)",)
+		$(if $(SOURCE),--source "$(SOURCE)",) \
+		$(if $(REACTOME_EXPORT),--reactome-export "$(REACTOME_EXPORT)",)
 
 # ─── Tests ───────────────────────────────────────────────────────────────────
 

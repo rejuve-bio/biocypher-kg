@@ -236,8 +236,14 @@ class _LinkParser(HTMLParser):
 class DownloadManager:
     def __init__(self, config_path: str, output_dir: Path,
                  sample_fraction: float = DEFAULT_SAMPLE_FRACTION,
-                 compute_checksums: bool = True):
+                 compute_checksums: bool = True,
+                 reaction_export_mode: str = 'skip',
+                 keep_reactome_image: bool = False):
         self.config_path = config_path
+        # How to build a source's `reaction_exporter:` output (auto | manual | skip);
+        # download_data.py asks the user before any download starts.
+        self.reaction_export_mode = reaction_export_mode
+        self.keep_reactome_image = keep_reactome_image
         self.config = self._load_config(config_path)
         self.output_dir = Path(output_dir)
         self.output_dir.mkdir(parents=True, exist_ok=True)
@@ -399,9 +405,19 @@ class DownloadManager:
             'citation': source_config.get('citation'),
             'license': source_config.get('license'),
             'declared_url': version_info.url,
+            **self._reaction_exporter_manifest(source_config),
             'remote_metadata': remote_metadata,
             'files': files,
         }
+
+    def _reaction_exporter_manifest(self, source_config: dict) -> dict:
+        """{'reaction_exporter': <export info>} for a source that builds one, else {}."""
+        if 'reaction_exporter' not in source_config:
+            return {}
+        from biocypher_dataset_downloader import reactome_exporter as rx
+        cfg = source_config['reaction_exporter'] or {}
+        output = self.output_dir / cfg.get('output', rx.OUTPUT_REL_PATH)
+        return {'reaction_exporter': rx.read_export_info(output) if output.exists() else None}
 
     def _write_manifest(self):
         """Write download_manifest.json and append changed versions to versions.json."""
@@ -1180,6 +1196,46 @@ class DownloadManager:
 
         return lifted, failed, samples_created
 
+    def _apply_reaction_exporter(self, source_config: dict, source_key: str) -> list[str]:
+        """Build the Reactome all-species reaction file, as declared in a `reaction_exporter:` block.
+
+            reaction_exporter:
+              output: reactome/reactome_reaction_exporter_All_species.txt   # relative to the input dir
+
+        The file comes from the Reactome graph database (a Docker image), not from a URL;
+        see reactome_exporter.py. self.reaction_export_mode decides what happens:
+        auto runs the image and exports, manual prints the commands, skip does nothing.
+        A file already built from the current Reactome release is kept as is.
+
+        Returns failed filenames: the output's name when auto mode fails, so the
+        download report lists it; the rest of the download is not affected.
+        """
+        from biocypher_dataset_downloader import reactome_exporter as rx
+
+        cfg = source_config['reaction_exporter'] or {}
+        output = self.output_dir / cfg.get('output', rx.OUTPUT_REL_PATH)
+        mode = self.reaction_export_mode
+        if mode == 'skip':
+            logger.info(f"{source_key}: reaction exporter skipped ({output.name} not built)")
+            return []
+
+        plan = rx.plan_export(output, session=self.session)
+        if plan.up_to_date:
+            logger.info(f"{source_key}: {output.name} already built from Reactome release "
+                        f"{plan.reactome_release}; kept")
+            return []
+        if mode == 'manual':
+            logger.warning(f"{source_key}: {output.name} must be built by hand:"
+                           + rx.manual_commands(plan, self.output_dir))
+            return []
+        try:
+            rx.run_auto_export(plan, keep_image=self.keep_reactome_image)
+            return []
+        except Exception as e:
+            logger.error(f"{source_key}: building {output.name} failed: {e}")
+            logger.error("To build it by hand:" + rx.manual_commands(plan, self.output_dir))
+            return [f"{output.name} (reaction exporter: {e})"]
+
     def _handle_gcp(self, source_config: dict, source_key: str) -> tuple[int, int, list[str], int]:
         """Download a file from Google Cloud Storage.
 
@@ -1311,6 +1367,9 @@ class DownloadManager:
         if 'liftover' in source_config:
             _, f, sc = self._apply_liftover(source_config, source_id)
             failed_filenames += f; samples_created += sc
+
+        if 'reaction_exporter' in source_config:
+            failed_filenames += self._apply_reaction_exporter(source_config, source_id)
 
         # Backfill samples for files skipped (already downloaded) this run
         samples_created += self._ensure_samples(source_id)
