@@ -58,10 +58,10 @@ Reactome reaction exporter (reactome/reactome_reaction_exporter_All_species.txt)
   Download                 : 1.4 GB (compressed image)
   Disk                     : about 4.6 GB for the unpacked image (ratio measured on Release99: 1.39 GB -> 4.61 GB)
                              peak while pulling about 6.0 GB; freed when the image is removed
-  Output file              : about 0.1 GB (release 95: 73 MB, 718,196 rows)
+  Output file              : about 0.1 GB (release 99: 747,891 rows; release 95: 718,196)
   Free space for Docker    : 17.9 GB in /var/lib/docker
   Memory                   : container capped at 8g (Neo4j heap 3G, page cache 4G)
-  Time                     : not measured yet on this machine (the first run records it)
+  Time                     : not measured on this machine yet; on another one (22 Dec 2026): pull 37 s, database start 22 s, export 67 s
 
 How should this file be built?
   auto   - start the image here, export, then remove the container and the image
@@ -95,8 +95,10 @@ Measured on 22 December 2026 for `Release99`, without running the image:
 - **Memory:** Neo4j sizes its heap and page cache from the host's RAM unless they are set. That can take most of a
   workstation's memory, so the container is capped at 8 GB: a 3 GB heap and a 4 GB page cache, which holds the whole
   3.5 GB store.
-- **Time:** not measured yet. The first `auto` run records the start-up and export times, and later runs show them in
-  the question.
+- **Time:** on the first `auto` run (22 December 2026, on a machine other than the one with the figures above), the
+  image pull took 37 s, the database start-up 22 s and the export 67 s: about 2.5 minutes, plus downloading the flat
+  files. Each run records its own times, and the next run on that machine shows them in the question.
+- **Result:** 747,891 rows for release 99, against 718,196 for release 95 (+4%).
 
 ## Manual mode
 
@@ -109,12 +111,16 @@ docker run -d --name reactome-graphdb --memory 8g -p 127.0.0.1:7688:7687 \
 docker logs -f reactome-graphdb      # wait for the line ending in 'Started.', then Ctrl+C
 
 python -m biocypher_dataset_downloader.reactome_exporter \
-  --output-dir <species input dir> --neo4j-uri bolt://localhost:7688
+  --output-dir <species input dir> --neo4j-uri bolt://localhost:7688 --release 99
 
 docker rm -f reactome-graphdb
 docker rmi public.ecr.aws/reactome/graphdb:Release99
 ```
 
+- **`--release`:** the Release99 database has no release number that the exporter can read: the `DBInfo` query
+  returned nothing. `auto` takes the release from the image tag (`Release99`). In manual mode, pass it with
+  `--release 99`; the printed commands include it. Without a release, the downloader cannot tell that the file is
+  current, and rebuilds it.
 - **Release check:** the exporter compares the database release with the current Reactome release. It warns when they
   differ, because the flat files that `download_data` fetches are always the current release.
 - **Other machines:** the image can run elsewhere. In that case, copy the file and its `.export_info.json` into
@@ -126,9 +132,15 @@ The downloader uses the image tag of the current release, which it reads from th
 (`/ContentService/data/database/version`). That release matches the flat files it downloads from
 `/download/current/`. If the new release's image is not published yet, the downloader uses `latest` and says so.
 
-## Open points
+## Query
 
-- The export has not been run yet against `Release99`. Its row count and content still have to be compared with the
-  release 95 file.
-- The Python driver pinned in `pyproject.toml` (neo4j 6.x) lists Bolt 4.4 among its supported protocols, which is what
-  Neo4j 4.4 speaks. This has not been checked against the image.
+The exporter runs Reactome's SequenceExporter query, with two changes:
+
+- **No species filter.**
+- **`CASE WHEN pe IS NULL` instead of `CASE pe WHEN NULL`.** Neo4j 4.4 flags the latter as deprecated, because from 5.0
+  on it matches nothing. On 4.4 both forms give the same rows.
+
+## Checked
+
+- The first run worked with the neo4j 6.x driver pinned in `pyproject.toml`, against the image's Neo4j 4.4 (Bolt 4.4).
+- The release 99 export (747,891 rows) is still to be compared row by row with the release 95 file.

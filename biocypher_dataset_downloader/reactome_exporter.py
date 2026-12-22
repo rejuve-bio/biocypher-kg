@@ -25,6 +25,7 @@ import csv
 import json
 import logging
 import os
+import re
 import shutil
 import socket
 import subprocess
@@ -60,23 +61,25 @@ IMAGE_DISK_RATIO = 3.3
 IMAGE_DISK_RATIO_NOTE = "ratio measured on Release99: 1.39 GB -> 4.61 GB"
 
 # The query is adapted from Reactome's SequenceExporter, without its species filter.
+# `CASE WHEN pe IS NULL` replaces SequenceExporter's `CASE pe WHEN NULL`, which Neo4j 4.4
+# flags as deprecated (it stops matching in 5.0); on 4.4 both give the same rows.
 QUERY_IDS = """
 MATCH (rle:ReactionLikeEvent)
 OPTIONAL MATCH (rle)-[:input|hasComponent|hasMember|hasCandidate|proteinMarker|RNAMarker*]->(pe:PhysicalEntity),
                (pe)-[:referenceEntity]->(re:ReferenceEntity)-[:referenceDatabase]->(rd:ReferenceDatabase{displayName:$refDb})
-WITH rle, COLLECT(DISTINCT CASE pe WHEN NULL THEN NULL ELSE {uniprot: re.identifier, type:'input'} END) AS ps_input
+WITH rle, COLLECT(DISTINCT CASE WHEN pe IS NULL THEN NULL ELSE {uniprot: re.identifier, type:'input'} END) AS ps_input
 OPTIONAL MATCH (rle)-[:output|hasComponent|hasMember|hasCandidate|proteinMarker|RNAMarker*]->(pe:PhysicalEntity),
                (pe)-[:referenceEntity]->(re:ReferenceEntity)-[:referenceDatabase]->(rd:ReferenceDatabase{displayName:$refDb})
-WITH rle, ps_input, COLLECT(DISTINCT CASE pe WHEN NULL THEN NULL ELSE {uniprot: re.identifier, type:'output'} END) AS ps_output
+WITH rle, ps_input, COLLECT(DISTINCT CASE WHEN pe IS NULL THEN NULL ELSE {uniprot: re.identifier, type:'output'} END) AS ps_output
 OPTIONAL MATCH (rle)-[:catalystActivity|physicalEntity|hasComponent|hasMember|hasCandidate|proteinMarker|RNAMarker*]->(pe:PhysicalEntity),
                (pe)-[:referenceEntity]->(re:ReferenceEntity)-[:referenceDatabase]->(rd:ReferenceDatabase{displayName:$refDb})
-WITH rle, ps_input, ps_output, COLLECT(DISTINCT CASE pe WHEN NULL THEN NULL ELSE {uniprot: re.identifier, type:'catalyst'} END) AS ps_catalyst
+WITH rle, ps_input, ps_output, COLLECT(DISTINCT CASE WHEN pe IS NULL THEN NULL ELSE {uniprot: re.identifier, type:'catalyst'} END) AS ps_catalyst
 OPTIONAL MATCH (rle)-[:regulatedBy]->(:NegativeRegulation)-[:regulator|hasComponent|hasMember|hasCandidate|proteinMarker|RNAMarker*]->(pe:PhysicalEntity),
                (pe)-[:referenceEntity]->(re:ReferenceEntity)-[:referenceDatabase]->(rd:ReferenceDatabase{displayName:$refDb})
-WITH rle, ps_input, ps_output, ps_catalyst, COLLECT(DISTINCT CASE pe WHEN NULL THEN NULL ELSE {uniprot: re.identifier, type:'negative'} END) AS ps_negative
+WITH rle, ps_input, ps_output, ps_catalyst, COLLECT(DISTINCT CASE WHEN pe IS NULL THEN NULL ELSE {uniprot: re.identifier, type:'negative'} END) AS ps_negative
 OPTIONAL MATCH (rle)-[:regulatedBy]->(:PositiveRegulation)-[:regulator|hasComponent|hasMember|hasCandidate|proteinMarker|RNAMarker*]->(pe:PhysicalEntity),
                (pe)-[:referenceEntity]->(re:ReferenceEntity)-[:referenceDatabase]->(rd:ReferenceDatabase{displayName:$refDb})
-WITH rle, ps_input, ps_output, ps_catalyst, ps_negative, COLLECT(DISTINCT CASE pe WHEN NULL THEN NULL ELSE {uniprot: re.identifier, type:'positive'} END) AS ps_positive
+WITH rle, ps_input, ps_output, ps_catalyst, ps_negative, COLLECT(DISTINCT CASE WHEN pe IS NULL THEN NULL ELSE {uniprot: re.identifier, type:'positive'} END) AS ps_positive
 WITH rle, ps_input + ps_output + ps_catalyst + ps_negative + ps_positive AS ps
 MATCH path=(p:Pathway)-[:hasEvent]->(rle)
 UNWIND ps AS part
@@ -86,7 +89,21 @@ RETURN p.stId AS pathway_id, rle.stId AS reaction_id, rle.displayName as reactio
 ORDER BY pathway_id, reaction_id, uniprot_acc
 """
 
-QUERY_DB_VERSION = "MATCH (d:DBInfo) RETURN d.version AS version LIMIT 1"
+QUERY_DB_VERSION = "MATCH (d:DBInfo) RETURN properties(d) AS props LIMIT 1"
+_VERSION_KEYS = ("version", "releaseNumber", "release", "dbVersion")
+
+
+def _release_from_props(props: dict | None):
+    for key in _VERSION_KEYS:
+        if props and props.get(key) not in (None, ""):
+            return props[key]
+    return None
+
+
+def release_from_image(image: str | None) -> str | None:
+    """'public.ecr.aws/reactome/graphdb:Release99' -> '99'; None for 'latest' or no image."""
+    m = re.search(r":Release(\d+)$", image or "")
+    return m.group(1) if m else None
 
 
 class ReactomeExportError(RuntimeError):
@@ -119,8 +136,13 @@ def export_reactome_reactions(output_file: Path, neo4j_uri: str, neo4j_user: str
     try:
         with driver.session() as session:
             rec = session.run(QUERY_DB_VERSION).single()
-            db_version = rec["version"] if rec else None
-            logger.info(f"Reactome export: database release {db_version}; running the query ...")
+            props = rec["props"] if rec else None
+            db_version = _release_from_props(props)
+            if db_version is None:
+                logger.info(f"Reactome export: no release number in the database (DBInfo: {props})")
+            else:
+                logger.info(f"Reactome export: database release {db_version}")
+            logger.info("Reactome export: running the query ...")
             rows = 0
             with open(tmp, "w", newline="", encoding="utf-8") as f:
                 writer = csv.writer(f, delimiter="\t", lineterminator="\n")
@@ -293,17 +315,19 @@ def describe_plan(plan: ExportPlan) -> str:
     if plan.disk_bytes_estimate and plan.download_bytes and not plan.image_present_locally:
         lines.append(f"                             peak while pulling about"
                      f" {_gb(plan.disk_bytes_estimate + plan.download_bytes)}; freed when the image is removed")
-    lines.append("  Output file              : about 0.1 GB (release 95: 73 MB, 718,196 rows)")
+    lines.append("  Output file              : about 0.1 GB (release 99: 747,891 rows; release 95: 718,196)")
     if plan.docker_root:
         lines.append(f"  Free space for Docker    : {_gb(plan.docker_free_bytes)} in {plan.docker_root}")
     lines.append(f"  Memory                   : container capped at {plan.container_memory}"
                  f" (Neo4j heap {DEFAULT_HEAP}, page cache {DEFAULT_PAGECACHE})")
     last = plan.last_info or {}
     if last.get("startup_seconds") or last.get("seconds"):
-        lines.append(f"  Time, last run           : database start {last.get('startup_seconds', '?')} s,"
+        pull = f"pull {last['pull_seconds']:.0f} s, " if last.get("pull_seconds") else ""
+        lines.append(f"  Time, last run           : {pull}database start {last.get('startup_seconds', '?')} s,"
                      f" export {last.get('seconds', '?')} s")
     else:
-        lines.append("  Time                     : not measured yet on this machine (the first run records it)")
+        lines.append("  Time                     : not measured on this machine yet; on another one (22 Dec 2026):"
+                     " pull 37 s, database start 22 s, export 67 s")
     if not plan.docker_cli:
         lines.append("  Docker                   : NOT FOUND - automatic mode is not possible")
     elif not plan.docker_running:
@@ -336,7 +360,8 @@ def manual_commands(plan: ExportPlan, input_dir: Path, port: int = 7688,
         f"  docker logs -f {name}      # wait for the line ending in 'Started.', then Ctrl+C",
         "",
         "  python -m biocypher_dataset_downloader.reactome_exporter \\",
-        f"    --output-dir {input_dir} --neo4j-uri bolt://localhost:{port}",
+        f"    --output-dir {input_dir} --neo4j-uri bolt://localhost:{port}"
+        + (f" --release {release_from_image(image)}" if release_from_image(image) else ""),
         "",
         f"  docker rm -f {name}",
         f"  docker rmi {image}         # frees the disk space of the image",
@@ -391,8 +416,12 @@ def run_auto_export(plan: ExportPlan, keep_image: bool = False,
     pulled_here = False
     if not plan.image_present_locally:
         logger.info(f"Reactome export: pulling {image} ({_gb(plan.download_bytes)}) ...")
+        t_pull = time.monotonic()
         subprocess.run(["docker", "pull", image], check=True)
         pulled_here = True
+        pull_seconds = round(time.monotonic() - t_pull, 1)
+    else:
+        pull_seconds = None
 
     name = f"reactome-graphdb-export-{os.getpid()}"
     port = _free_port()
@@ -415,12 +444,17 @@ def run_auto_export(plan: ExportPlan, keep_image: bool = False,
             logger.info(f"Reactome export: removing image {image}")
             _docker("rmi", image, check=False, timeout=300)
 
+    release, release_from = result["db_version"], "database"
+    if release is None:
+        release, release_from = release_from_image(image), "image tag"
     info = {
-        "reactome_release": str(result["db_version"]) if result["db_version"] is not None else None,
+        "reactome_release": str(release) if release is not None else None,
+        "reactome_release_from": release_from if release is not None else None,
         "current_release_at_export": plan.reactome_release,
         "image": image,
         "image_created": plan.image_created,
         "rows": result["rows"],
+        "pull_seconds": pull_seconds,
         "startup_seconds": startup_seconds,
         "seconds": result["seconds"],
         "container_memory": plan.container_memory,
@@ -452,6 +486,9 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--neo4j-user", default=None, help="only for a database with authentication")
     ap.add_argument("--neo4j-password", default=None, help="only for a database with authentication")
     ap.add_argument("--ref-db", default="UniProt", help="reference database display name")
+    ap.add_argument("--release", default=None,
+                    help="Reactome release of the image you started (e.g. 99, from its tag ReleaseNN); "
+                         "recorded when the database itself has no release number")
     args = ap.parse_args(argv)
     logging.basicConfig(level=logging.INFO, format="%(asctime)s - %(levelname)s - %(message)s")
 
@@ -463,7 +500,10 @@ def main(argv: list[str] | None = None) -> int:
         logger.error(f"Reactome export failed: {e}")
         return 1
     current = current_reactome_release()
-    db_release = str(result["db_version"]) if result["db_version"] is not None else None
+    db_release = str(result["db_version"]) if result["db_version"] is not None else args.release
+    if db_release is None:
+        logger.warning("The Reactome release is unknown (not in the database, no --release); the "
+                       "downloader will not recognise this file as current and will rebuild it.")
     if current and db_release and current != db_release:
         logger.warning(f"The database is Reactome release {db_release}, but the current release "
                        f"(the flat files download_data fetches) is {current}.")

@@ -36,14 +36,14 @@ class _FakeSession:
 
     def run(self, query, **params):
         if query == rx.QUERY_DB_VERSION:
-            return _FakeResult([{"version": self.version}])
+            return _FakeResult([{"props": self.version}])
         assert params == {"refDb": "UniProt"}
         return _FakeResult(self.rows)
 
 
 @pytest.fixture
 def fake_neo4j(monkeypatch):
-    state = {"rows": [], "version": 99, "auth": "unset"}
+    state = {"rows": [], "version": {"name": "reactome", "version": 99}, "auth": "unset"}
 
     class _Driver:
         def session(self):
@@ -114,7 +114,7 @@ def test_describe_plan_shows_the_numbers(tmp_path):
     assert "Current Reactome release : 99" in text
     assert "1.4 GB (compressed image)" in text
     assert "3.6 GB" in text and "17.0 GB" in text
-    assert "not measured yet" in text
+    assert "pull 37 s, database start 22 s, export 67 s" in text
 
 
 def test_describe_plan_warns_without_docker(tmp_path):
@@ -126,6 +126,7 @@ def test_manual_commands_point_to_the_input_dir(tmp_path):
     plan = rx.ExportPlan(output_file=tmp_path / "f.txt", image=f"{rx.IMAGE_REPO}:Release99")
     text = rx.manual_commands(plan, Path("/data/dmel"))
     assert f"docker pull {rx.IMAGE_REPO}:Release99" in text
+    assert "--release 99" in text
     assert "--memory 8g" in text
     assert "biocypher_dataset_downloader.reactome_exporter" in text and "--output-dir /data/dmel" in text
     assert "/data/dmel/reactome/reactome_reaction_exporter_All_species.txt" in text
@@ -252,3 +253,47 @@ def test_cli_writes_file_and_info(tmp_path, fake_neo4j, monkeypatch):
     assert out.read_text() == "R-A\tR-B\tx\tP1\t[input]\n"
     info = rx.read_export_info(out)
     assert info["reactome_release"] == "99" and info["mode"] == "manual" and info["rows"] == 1
+
+
+def test_release_from_image_tag():
+    assert rx.release_from_image(f"{rx.IMAGE_REPO}:Release99") == "99"
+    assert rx.release_from_image(f"{rx.IMAGE_REPO}:latest") is None
+    assert rx.release_from_image(None) is None
+
+
+def test_database_without_release_number(tmp_path, fake_neo4j):
+    """Release99 answered 'release None': the export still works, db_version is None."""
+    fake_neo4j["version"] = None
+    fake_neo4j["rows"] = [_row("R-A", "R-B", "x", "P1", ["input"])]
+    assert rx.export_reactome_reactions(tmp_path / "f.txt", "bolt://x")["db_version"] is None
+
+
+def test_cli_release_option_when_the_database_has_none(tmp_path, fake_neo4j, monkeypatch):
+    fake_neo4j["version"] = None
+    fake_neo4j["rows"] = [_row("R-A", "R-B", "x", "P1", ["input"])]
+    monkeypatch.setattr(rx, "current_reactome_release", lambda session=None: "99")
+    assert rx.main(["--output-dir", str(tmp_path), "--neo4j-uri", "bolt://x", "--release", "99"]) == 0
+    assert rx.read_export_info(tmp_path / rx.OUTPUT_REL_PATH)["reactome_release"] == "99"
+
+
+def test_auto_records_the_release_from_the_image_tag(tmp_path, fake_neo4j, monkeypatch):
+    fake_neo4j["version"] = None
+    fake_neo4j["rows"] = [_row("R-A", "R-B", "x", "P1", ["input"])]
+    calls = []
+    monkeypatch.setattr(rx, "_docker", lambda *a, **k: calls.append(a) or types.SimpleNamespace(
+        stdout="true", stderr="", returncode=0))
+    monkeypatch.setattr(rx, "_wait_for_bolt", lambda uri, name, timeout: None)
+    plan = rx.ExportPlan(output_file=tmp_path / rx.OUTPUT_REL_PATH, reactome_release="99",
+                         image=f"{rx.IMAGE_REPO}:Release99", docker_cli=True, docker_running=True,
+                         image_present_locally=True)
+    info = rx.run_auto_export(plan)
+    assert info["reactome_release"] == "99" and info["reactome_release_from"] == "image tag"
+    assert info["pull_seconds"] is None                   # image was already there: no pull
+    assert any(a[0] == "rm" for a in calls)               # container always removed
+    assert not any(a[0] == "rmi" for a in calls)          # image was there before: kept
+    assert rx.read_export_info(plan.output_file)["reactome_release"] == "99"
+
+
+def test_query_uses_generic_case():
+    assert "CASE pe WHEN NULL" not in rx.QUERY_IDS
+    assert rx.QUERY_IDS.count("CASE WHEN pe IS NULL") == 5
