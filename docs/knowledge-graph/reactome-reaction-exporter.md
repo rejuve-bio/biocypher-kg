@@ -117,10 +117,11 @@ docker rm -f reactome-graphdb
 docker rmi public.ecr.aws/reactome/graphdb:Release99
 ```
 
-- **`--release`:** the Release99 database has no release number that the exporter can read: the `DBInfo` query
-  returned nothing. `auto` takes the release from the image tag (`Release99`). In manual mode, pass it with
-  `--release 99`; the printed commands include it. Without a release, the downloader cannot tell that the file is
-  current, and rebuilds it.
+- **`--release`:** the exporter reads the release from the database's `DBInfo` node. It accepts the first of
+  `version`, `releaseNumber`, `release` and `dbVersion` that is set. On Release99 the first export read only `version`,
+  which is empty, and found nothing; the current lookup found 99. If a database has no release number, `auto` takes it
+  from the image tag (`Release99` → 99). In manual mode, pass it with `--release 99`; the printed commands include it.
+  Without a release, the downloader cannot tell that the file is current, and rebuilds it.
 - **Release check:** the exporter compares the database release with the current Reactome release. It warns when they
   differ, because the flat files that `download_data` fetches are always the current release.
 - **Other machines:** the image can run elsewhere. In that case, copy the file and its `.export_info.json` into
