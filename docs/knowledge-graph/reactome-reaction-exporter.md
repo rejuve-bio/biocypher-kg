@@ -144,4 +144,9 @@ The exporter runs Reactome's SequenceExporter query, with two changes:
 ## Checked
 
 - The first run worked with the neo4j 6.x driver pinned in `pyproject.toml`, against the image's Neo4j 4.4 (Bolt 4.4).
-- The release 99 export (747,891 rows) is still to be compared row by row with the release 95 file.
+- The release 99 export (747,891 rows) was compared with the release 95 file that Reactome made for us (718,196 rows):
+  - **Format:** the same, with no header, five columns, rows sorted by pathway.
+  - **Species:** the same, each with 2% to 6% more rows (HSA 130,068 → 137,354; DME 37,105 → 38,326; CEL 31,288 → 31,865).
+  - **Reactions:** 91,485 in both, 333 only in release 95 (0.4%), 2,527 new.
+  - **UniProt accessions:** 90,786 in both, 77 only in release 95, 1,868 new.
+  - **Roles:** only combinations of `input`, `output`, `catalyst`, `positive` and `negative`.
