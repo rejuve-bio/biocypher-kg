@@ -147,6 +147,7 @@ biocypher_dataset_downloader/
 ├── __init__.py
 ├── download_manager.py         # DownloadManager: HTTP/FTP acquisition, version resolution
 ├── download_data.py            # Download + caching logic
+├── reactome_exporter.py        # Builds the all-species Reactome reaction file from the Reactome graph DB image
 ├── protocols/
 │   ├── __init__.py
 │   ├── base.py                 # Protocol ABC

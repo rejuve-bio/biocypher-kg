@@ -60,9 +60,11 @@ gencode:
 reactome:
   name: Reactome
   # reactome/reactome_reaction_exporter_All_species.txt (read by the reaction and
-  # reaction-role adapters) is not a public download: Reactome made it for us on
-  # request, and the public reactome_reaction_exporter.txt holds human reactions
-  # only. Place it in reactome/ by hand, or leave those adapters out of the build.
+  # reaction-role adapters) is not a public download: the public
+  # reactome_reaction_exporter.txt holds human reactions only. The reaction_exporter
+  # block below builds it from the Reactome graph database (a Docker image);
+  # download_data.py asks how before downloading. See
+  # docs/knowledge-graph/reactome-reaction-exporter.md.
   url:
     - https://reactome.org/download/current/ReactomePathways.txt
     - https://reactome.org/download/current/ReactomePathwaysRelation.txt
@@ -72,6 +74,8 @@ reactome:
     - https://reactome.org/download/current/ChEBI2Reactome_All_Levels.txt
     - https://reactome.org/download/current/ChEBI2ReactomeReactions.txt
     - https://reactome.org/download/current/interactors/reactome.all_species.interactions.tab-delimited.txt
+  reaction_exporter:
+    output: reactome/reactome_reaction_exporter_All_species.txt
   local_files:
     reactome_all_levels: {pattern: "reactome/Ensembl2Reactome_All_Levels.txt", stable_name: "reactome/Ensembl2Reactome_All_Levels.txt"}
     reactome_chebi_pathways: {pattern: "reactome/ChEBI2Reactome_All_Levels.txt", stable_name: "reactome/ChEBI2Reactome_All_Levels.txt"}
