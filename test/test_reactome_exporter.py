@@ -297,3 +297,26 @@ def test_auto_records_the_release_from_the_image_tag(tmp_path, fake_neo4j, monke
 def test_query_uses_generic_case():
     assert "CASE pe WHEN NULL" not in rx.QUERY_IDS
     assert rx.QUERY_IDS.count("CASE WHEN pe IS NULL") == 5
+
+
+def test_choice_text_without_a_copy(tmp_path):
+    text = rx.choice_text(rx.ExportPlan(output_file=tmp_path / "f.txt"))
+    assert "other Reactome files are downloaded either way" in text
+    assert "there is no copy in the folder" in text
+
+
+def test_choice_text_with_a_hand_placed_copy(tmp_path):
+    out = tmp_path / "f.txt"
+    out.write_text("R-A\tR-B\tx\tP1\t[input]\n")
+    plan = rx.ExportPlan(output_file=out)
+    assert "release unknown: not built by this exporter" in rx.existing_file_summary(plan)
+    assert "the copy already in the folder (\"Existing file\" above) is kept and used" in rx.choice_text(plan)
+    assert "Existing file            : present" in rx.describe_plan(plan)
+
+
+def test_existing_copy_built_by_the_exporter(tmp_path):
+    out = tmp_path / "f.txt"
+    out.write_text("x\n")
+    plan = rx.ExportPlan(output_file=out, last_info={"reactome_release": "98",
+                                                     "exported_at": "2026-09-01T10:00:00"})
+    assert rx.existing_file_summary(plan).startswith("release 98, built 2026-09-01")

@@ -1216,7 +1216,8 @@ class DownloadManager:
         output = self.output_dir / cfg.get('output', rx.OUTPUT_REL_PATH)
         mode = self.reaction_export_mode
         if mode == 'skip':
-            logger.info(f"{source_key}: reaction exporter skipped ({output.name} not built)")
+            kept = "the existing copy is kept" if output.exists() else "there is no copy, so its adapters have no input"
+            logger.info(f"{source_key}: reaction exporter skipped ({output.name} not built; {kept})")
             return []
 
         plan = rx.plan_export(output, session=self.session)

@@ -289,6 +289,34 @@ def _gb(n: int | None) -> str:
     return "?" if n is None else f"{n / 1e9:.1f} GB"
 
 
+def existing_file_summary(plan: ExportPlan) -> str:
+    """One line about the file already in the output folder, if any."""
+    out = plan.output_file
+    if not out.exists():
+        return "none"
+    st = out.stat()
+    size = f"{st.st_size / 1e6:.0f} MB, modified {datetime.fromtimestamp(st.st_mtime).date()}"
+    info = plan.last_info
+    if not info:
+        return f"present ({size}), release unknown: not built by this exporter (e.g. placed by hand)"
+    built = str(info.get("exported_at", "?"))[:10]
+    release = info.get("reactome_release") or "unknown"
+    return f"release {release}, built {built} ({size})"
+
+
+def choice_text(plan: ExportPlan) -> str:
+    """The three answers, with what skip means for the file already in the folder."""
+    if plan.output_file.exists():
+        skip = "do not build it; the copy already in the folder (\"Existing file\" above) is kept and used"
+    else:
+        skip = ("do not build it; there is no copy in the folder, so the reaction-to-pathway\n"
+                "           and protein-role adapters will have no input")
+    return ("How should this file be built? The other Reactome files are downloaded either way.\n"
+            "  auto   - start the image here, export, then remove the container and the image\n"
+            "  manual - print the commands, so you can run them yourself (here or on another machine)\n"
+            f"  skip   - {skip}")
+
+
 def describe_plan(plan: ExportPlan) -> str:
     """The text shown before asking how to build the file."""
     lines = ["",
@@ -301,9 +329,8 @@ def describe_plan(plan: ExportPlan) -> str:
     lines.append(f"  Current Reactome release : {rel}")
     if plan.up_to_date:
         lines.append(f"  Existing file            : already built from release {rel}; nothing to do")
-    elif plan.last_info:
-        lines.append(f"  Existing file            : built from release {plan.last_info.get('reactome_release')}"
-                     f" on {str(plan.last_info.get('exported_at', '?'))[:10]}")
+    else:
+        lines.append(f"  Existing file            : {existing_file_summary(plan)}")
     lines.append(f"  Image                    : {plan.image}"
                  + (f" (built {plan.image_created[:10]})" if plan.image_created else ""))
     if plan.image_present_locally:

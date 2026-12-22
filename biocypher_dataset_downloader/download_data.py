@@ -69,10 +69,7 @@ def _choose_reaction_export_mode(config: dict, selected: list[str], output_dir: 
     if not sys.stdin.isatty():
         typer.echo("No terminal to ask in: building it automatically (use --reactome-export to choose).")
         return 'auto'
-    typer.echo("How should this file be built?\n"
-               "  auto   - start the image here, export, then remove the container and the image\n"
-               "  manual - print the commands, so you can run them yourself (here or on another machine)\n"
-               "  skip   - do not build it; the Reactome reaction adapters will have no input")
+    typer.echo(rx.choice_text(plan))
     return typer.prompt("Choice", type=click.Choice(['auto', 'manual', 'skip']), default='auto')
 
 
