@@ -262,6 +262,18 @@ class DownloadManager:
         self.session.mount("http://", adapter)
         self.session.mount("https://", adapter)
 
+        # HEAD checks (is the local copy current?) only need a quick answer: one retry,
+        # not the five with backoff above, which cost ~90 s per file on a host that is down.
+        self._probe_session = requests.Session()
+        probe_adapter = HTTPAdapter(max_retries=Retry(
+            total=2, connect=1, read=1, backoff_factor=1,
+            status_forcelist=[429, 500, 502, 503, 504]))
+        self._probe_session.mount("http://", probe_adapter)
+        self._probe_session.mount("https://", probe_adapter)
+        # Hosts that could not be reached in this run. Later requests to them fail at
+        # once: local copies are trusted, missing files are reported as failed.
+        self._unreachable_hosts: set[str] = set()
+
     # ------------------------------------------------------------------
     # Config
     # ------------------------------------------------------------------
@@ -305,13 +317,43 @@ class DownloadManager:
                 h.update(chunk)
         return h.hexdigest()
 
+    @staticmethod
+    def _host(url: str) -> str:
+        return urlparse(url).netloc.lower()
+
+    def _host_unreachable(self, url: str) -> bool:
+        return self._host(url) in self._unreachable_hosts
+
+    def _mark_unreachable(self, url: str, error: Exception) -> None:
+        host = self._host(url)
+        if host and host not in self._unreachable_hosts:
+            self._unreachable_hosts.add(host)
+            logger.warning(f"{host} is not answering ({type(error).__name__}); no more "
+                           f"requests to it in this run: local copies are kept, missing "
+                           f"files are reported as failed")
+
+    def _head(self, url: str, **kwargs) -> requests.Response:
+        """HEAD with the quick probe session. Raises requests.RequestException on failure.
+
+        A host that cannot be connected to is remembered, and later calls for it raise
+        at once without touching the network.
+        """
+        if self._host_unreachable(url):
+            raise requests.ConnectionError(f"{self._host(url)} unreachable earlier in this run")
+        kwargs.setdefault('timeout', 10)
+        try:
+            return self._probe_session.head(url, **kwargs)
+        except (requests.ConnectionError, requests.Timeout) as e:
+            self._mark_unreachable(url, e)
+            raise
+
     def _head_metadata(self, url: str) -> dict | None:
         """HTTP HEAD metadata for a URL (Last-Modified / ETag / Content-Length / checked_at).
 
         Mirrors BaseMappingProcessor.check_remote_version so both sites capture the same shape.
         """
         try:
-            resp = self.session.head(url, timeout=10, allow_redirects=True)
+            resp = self._head(url, allow_redirects=True)
             resp.raise_for_status()
             return {
                 'url': url,
@@ -461,9 +503,19 @@ class DownloadManager:
         that return HTTP 200 with an empty body on the first request.
         The incomplete file is deleted before each retry.
         """
+        if self._host_unreachable(url):
+            logger.error(f"Not downloading {url}: {self._host(url)} did not answer earlier in this run")
+            return False
         for attempt in range(max_retries):
             try:
-                r = self.session.get(url, stream=True, allow_redirects=True, verify=verify)
+                try:
+                    r = self.session.get(url, stream=True, allow_redirects=True, verify=verify)
+                except (requests.ConnectionError, requests.Timeout) as e:
+                    # The session has already retried the connection five times:
+                    # retrying that loop again would only repeat the wait.
+                    self._mark_unreachable(url, e)
+                    logger.error(f"Could not connect to {self._host(url)} for {url}: {e}")
+                    return False
                 r.raise_for_status()
 
                 file_size = int(r.headers.get('Content-Length', 0))
@@ -511,7 +563,7 @@ class DownloadManager:
                 output_path.unlink(missing_ok=True)
             return False
         try:
-            response = self.session.head(url, timeout=10)
+            response = self._head(url)
             remote_size = int(response.headers.get('content-length', 0))
             if remote_size == 0:
                 return True   # server didn't provide content-length — trust local file
@@ -883,7 +935,7 @@ class DownloadManager:
         gives us nothing useful to compare against.
         """
         try:
-            response = self.session.head(url, timeout=10, allow_redirects=True)
+            response = self._head(url, allow_redirects=True)
             fingerprint = {
                 k: v for k, v in {
                     'content_length': response.headers.get('content-length'),
@@ -923,6 +975,9 @@ class DownloadManager:
         last-modified) is compared against the one recorded the last time the
         BED file was extracted, so an updated archive upstream is still
         detected without paying for a full re-download when nothing changed.
+
+        The files only make sense together: if the BED tarball cannot be had (and there
+        is no local copy), the EP files and per-tissue BEDs are not fetched either.
 
         Returns (downloaded, skipped, failed_filenames, samples_created).
         """
@@ -999,6 +1054,12 @@ class DownloadManager:
                         tar_path.unlink(missing_ok=True)
                 else:
                     failed_filenames.append(tar_filename)
+
+            if failed_filenames:
+                logger.error(f"{source_key}: no {bed_gz_path.name}, so the EP files and "
+                             f"per-tissue BEDs are not downloaded either (they are not "
+                             f"usable without it). Files already on disk are kept.")
+                return downloaded, skipped, failed_filenames, samples_created
 
         # ---- EP files ---------------------------------------------------
         tissues = source_config.get('tissues', [])
