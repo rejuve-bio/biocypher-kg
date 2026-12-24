@@ -11,6 +11,68 @@ from owlready2 import *
 from abc import ABC, abstractmethod
 from biocypher_metta.adapters import Adapter
 from xml.etree import ElementTree as ET
+import time
+
+
+class OntologyDownloadError(RuntimeError):
+    """The ontology file could not be downloaded whole."""
+
+
+def download_ontology_file(url, dest, max_attempts=8, timeout=(30, 120), chunk_size=1 << 20,
+                           session=None, sleep=time.sleep):
+    """Download `url` to `dest`, resuming with HTTP Range after a dropped connection.
+
+    Large ontologies (chebi.owl is ~900 MB) often lose the connection part way. Parsing
+    straight from the URL then fails at a different line every time, because the XML is
+    simply cut off. Here the bytes already received are kept and the next attempt asks
+    for the rest. The file is complete only when its size matches the server's
+    Content-Length (when the server gives one); otherwise OntologyDownloadError is raised.
+    Returns the number of bytes written.
+    """
+    http = session or requests
+    partial = f"{dest}.part"
+    total = None
+    last_error = None
+    for attempt in range(1, max_attempts + 1):
+        have = os.path.getsize(partial) if os.path.exists(partial) else 0
+        headers = {"Range": f"bytes={have}-"} if have else {}
+        try:
+            with http.get(url, stream=True, timeout=timeout, headers=headers,
+                          allow_redirects=True) as r:
+                if r.status_code == 416 and total is not None and have >= total:
+                    break  # already complete
+                r.raise_for_status()
+                resumed = have and r.status_code == 206
+                if not resumed:
+                    have = 0  # server ignored Range: start over
+                    length = r.headers.get("Content-Length")
+                    total = int(length) if length and length.isdigit() else None
+                elif total is None:
+                    m = re.search(r"/(\d+)$", r.headers.get("Content-Range", ""))
+                    total = int(m.group(1)) if m else None
+                with open(partial, "ab" if resumed else "wb") as f:
+                    for chunk in r.iter_content(chunk_size=chunk_size):
+                        f.write(chunk)
+            size = os.path.getsize(partial)
+            if total is None or size == total:
+                break
+            last_error = f"got {size} of {total} bytes"
+        except requests.RequestException as e:
+            last_error = str(e)
+        size = os.path.getsize(partial) if os.path.exists(partial) else 0
+        print(f"Download of {url} interrupted (attempt {attempt}/{max_attempts}, "
+              f"{size} bytes so far): {last_error}")
+        if attempt < max_attempts:
+            sleep(min(2 ** attempt, 60))
+    else:
+        if os.path.exists(partial):
+            os.remove(partial)
+        raise OntologyDownloadError(
+            f"Could not download {url} whole after {max_attempts} attempts: {last_error}")
+    os.replace(partial, dest)
+    size = os.path.getsize(dest)
+    print(f"Downloaded {url} ({size} bytes)")
+    return size
 
 
 def _atomic_write(path, write_fn):
@@ -230,8 +292,14 @@ class OntologyAdapter(Adapter):
                     raise e
         else:
             print(f"Downloading ontology from {ontology_url}")
+            # Download to a local file first (resuming after dropped connections) and
+            # parse that file: parsing straight from the URL fails on any interruption.
+            download_dir = self.cache_dir or tempfile.gettempdir()
+            # One file per process: adapters of the same ontology can run in parallel.
+            local_src = os.path.join(download_dir, f"{self.ontology}.owl.download.{os.getpid()}")
+            download_ontology_file(ontology_url, local_src)
             try:
-                onto = self.world.get_ontology(ontology_url).load()
+                onto = self.world.get_ontology(local_src).load()
             except (TypeError, Exception) as e:
                 error_handled = False
                 
@@ -262,14 +330,9 @@ class OntologyAdapter(Adapter):
 
                     # Pre-download with requests so rdflib doesn't have to follow
                     # the OBO PURL redirect chain itself (urllib often gets 502 there).
-                    owl_content = None
-                    try:
-                        dl_response = requests.get(ontology_url, timeout=120)
-                        dl_response.raise_for_status()
-                        owl_content = dl_response.content
-                        print(f"Downloaded {len(owl_content)} bytes from {ontology_url}")
-                    except Exception as dl_e:
-                        print(f"Warning: pre-download failed ({dl_e}), will try URL parsing")
+                    # The file is already on disk (downloaded whole above).
+                    with open(local_src, 'rb') as f:
+                        owl_content = f.read()
 
                     # Try different parsing formats
                     formats_to_try = ['xml', 'turtle', 'n3', 'nt']
@@ -295,19 +358,9 @@ class OntologyAdapter(Adapter):
 
                         if self.cache_dir:
                             print(f"Caching ontology to {cached_path}")
-                            # Reuse already-downloaded bytes if available, otherwise re-fetch
                             try:
-                                if owl_content is not None:
-                                    raw_bytes = owl_content
-                                else:
-                                    response = requests.get(ontology_url, timeout=120)
-                                    response.raise_for_status()
-                                    raw_bytes = response.content
-                                def _write_owl(tmp_path):
-                                    with open(tmp_path, 'wb') as f:
-                                        f.write(raw_bytes)
-                                _atomic_write(cached_path, _write_owl)
-                            except Exception as cache_e:
+                                os.replace(local_src, cached_path)
+                            except OSError as cache_e:
                                 print(f"Warning: Could not cache ontology file: {cache_e}")
 
                             meta = {
@@ -323,6 +376,8 @@ class OntologyAdapter(Adapter):
                                     json.dump(meta, f)
                             _atomic_write(meta_path, _write_meta)
                         
+                        if os.path.exists(local_src):
+                            os.remove(local_src)
                         self.clear_cache()
                         
                         if self.graph is None:
@@ -338,16 +393,20 @@ class OntologyAdapter(Adapter):
                             # Temporarily disable indexing
                             old_indexed = self.world.graph.indexed
                             self.world.graph.indexed = False
-                            onto = self.world.get_ontology(ontology_url).load()
+                            onto = self.world.get_ontology(local_src).load()
                             # Re-enable indexing after loading
                             self.world.graph.indexed = old_indexed
                             print("Successfully loaded ontology with disabled indexing")
                         except Exception as final_e:
                             print(f"All loading methods failed. Final error: {final_e}")
                             print(f"Original error: {e}")
+                            if os.path.exists(local_src):
+                                os.remove(local_src)
                             raise e
                 else:
                     # Re-raise if it's not a handled error type
+                    if os.path.exists(local_src):
+                        os.remove(local_src)
                     raise e
 
         # If we get here, owlready2 loading was successful
@@ -358,9 +417,9 @@ class OntologyAdapter(Adapter):
 
             if self.cache_dir:
                 print(f"Caching ontology to {cached_path}")
-                def _write_owl_from_onto(tmp_path):
-                    onto.save(tmp_path, format="rdfxml")
-                _atomic_write(cached_path, _write_owl_from_onto)
+                # The downloaded file is the ontology as published: keep it as the cache
+                # (os.replace is atomic) instead of writing it out again from owlready2.
+                os.replace(local_src, cached_path)
 
                 meta = {
                     'date': dt.now().isoformat(),
@@ -372,6 +431,9 @@ class OntologyAdapter(Adapter):
                     with open(tmp_path, 'w') as f:
                         json.dump(meta, f)
                 _atomic_write(meta_path, _write_meta)
+
+        if not use_cached and os.path.exists(local_src):
+            os.remove(local_src)  # no cache_dir: the download was only needed for parsing
 
         self.clear_cache()
 
