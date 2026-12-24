@@ -73,3 +73,37 @@ def test_nothing_else_is_fetched_when_the_bed_tarball_fails(tmp_path):
     assert (downloaded, skipped) == (0, 0)
     assert failed == ["species_enh_bed.tar.gz"]
     assert not any((mgr.output_dir / "enhancer_atlas" / "enhancer_gene").iterdir())
+
+
+class _Answers:
+    """HEAD always answers `status` with a Content-Length of `length`."""
+
+    def __init__(self, status, length):
+        self.status, self.length, self.calls = status, length, 0
+
+    def head(self, url, **kw):
+        self.calls += 1
+        r = requests.Response()
+        r.status_code = self.status
+        r.headers["content-length"] = str(self.length)
+        return r
+
+
+def test_a_gzipped_copy_is_not_compared_with_the_remote_uncompressed_size(tmp_path):
+    mgr = _manager(tmp_path, {})
+    local = tmp_path / "TFLink_x.tsv.gz"
+    local.write_bytes(b"gzipped bytes")
+    server = _Answers(200, 10_000_000)
+    mgr._probe_session = server
+
+    assert mgr._already_downloaded(local, "http://x/TFLink_x.tsv", same_bytes=False)
+    assert server.calls == 0
+
+
+def test_an_error_status_on_head_keeps_the_local_copy(tmp_path):
+    mgr = _manager(tmp_path, {})
+    local = tmp_path / "file.tsv"
+    local.write_bytes(b"data")
+    mgr._probe_session = _Answers(436, 345)   # error page, not the file
+
+    assert mgr._already_downloaded(local, "http://x/file.tsv")

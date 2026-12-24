@@ -19,7 +19,7 @@ def _manager(tmp_path, sources):
     out = tmp_path / "out"
     mgr = DownloadManager(str(cfg), out, sample_fraction=0)
     mgr._head_metadata = lambda url: None
-    mgr._already_downloaded = lambda path, url: False
+    mgr._already_downloaded = lambda path, url, **kw: False
     return mgr, out
 
 

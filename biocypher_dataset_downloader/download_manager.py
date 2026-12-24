@@ -550,11 +550,20 @@ class DownloadManager:
     # Already-downloaded check
     # ------------------------------------------------------------------
 
-    def _already_downloaded(self, output_path: Path, url: str) -> bool:
+    def _already_downloaded(self, output_path: Path, url: str,
+                            same_bytes: bool = True) -> bool:
         """Return True if a local file exists, is non-empty, and matches the remote size.
 
         A 0-byte local file is NEVER considered complete — guards against S3/FTP
         endpoints that leave behind empty files on failed first attempts.
+
+        same_bytes=False: the local file is the download after post-processing
+        (gzipped, decompressed, ...), so its size says nothing about the remote one
+        and existence is enough. Comparing them made every such file look stale, and
+        it was downloaded again on every run.
+
+        A HEAD that fails or answers with an error status (e.g. 436 from a host
+        that blocks scripts) proves nothing about the file: the local copy is kept.
         """
         local_size = output_path.stat().st_size if output_path.exists() else 0
         if local_size == 0:
@@ -562,8 +571,12 @@ class DownloadManager:
                 logger.warning(f"Found 0-byte file {output_path.name} — will re-download")
                 output_path.unlink(missing_ok=True)
             return False
+        if not same_bytes:
+            return True
         try:
             response = self._head(url)
+            if not response.ok:
+                return True   # the server refused to say: trust the non-empty local file
             remote_size = int(response.headers.get('content-length', 0))
             if remote_size == 0:
                 return True   # server didn't provide content-length — trust local file
@@ -723,7 +736,8 @@ class DownloadManager:
 
         # Check post-processed path first (handles files from previous runs)
         post_path = _post_processed_path(output_path, extract, compress, comment, move_to_dest)
-        if self._already_downloaded(post_path, url):
+        if self._already_downloaded(post_path, url,
+                                    same_bytes=post_path.name == output_path.name):
             logger.info(f"Skipped {url} (already exists as {post_path.name})")
             return 0, 1, [], 0
 
