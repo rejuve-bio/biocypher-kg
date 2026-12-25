@@ -333,6 +333,11 @@ non coding rna:
   properties:
     rna_type:
       type: str
+    locations:
+      description: Every locus of the RNA in the primary assembly, chr_start_end (1-based); chr/start/end hold the first
+      type: str[]
+    location_count:
+      type: int
     taxon_id:
       description: Taxon ID for the organism (e.g., 7227 for fruit fly, 9606 for human)
       type: int

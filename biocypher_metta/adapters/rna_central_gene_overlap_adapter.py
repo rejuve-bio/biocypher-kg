@@ -3,6 +3,7 @@ import numpy as np
 from ncls import NCLS
 from biocypher_metta.adapters import Adapter
 from biocypher._logger import logger
+from biocypher_metta.adapters.rna_central_adapter import is_primary_chromosome, rnacentral_id
 
 # RNAcentral doesn't publish a direct ncRNA->gene cross-reference for most
 # species, but its per-species BED file (genome_coordinates/bed/*.bed.gz)
@@ -89,9 +90,11 @@ class RnaCentralGeneOverlapAdapter(Adapter):
                 if len(parts) < 4:
                     continue
                 chr_ = parts[0] if parts[0].startswith('chr') else f'chr{parts[0]}'
+                if not is_primary_chromosome(chr_):
+                    continue  # as RNACentralAdapter: no node for these loci
                 start = int(parts[1].strip()) + 1  # BED is 0-indexed
                 end = int(parts[2].strip())
-                rna_id = parts[3].split('_')[0]
+                rna_id = rnacentral_id(parts[3])
 
                 bucket = ncrna.setdefault(chr_, {'ids': [], 'starts': [], 'ends': []})
                 bucket['ids'].append(rna_id)
