@@ -334,10 +334,13 @@ non coding rna:
     rna_type:
       type: str
     locations:
-      description: Every locus of the RNA in the primary assembly, chr_start_end (1-based); chr/start/end hold the first
+      description: Every locus of the RNA, chr_start_end (1-based); chr/start/end hold the first. Primary chromosomes only, unless the RNA maps to none (see primary_assembly)
       type: str[]
     location_count:
       type: int
+    primary_assembly:
+      description: False when the RNA maps only to alternate haplotypes, patches or unplaced scaffolds; its locations are then on those contigs
+      type: bool
     taxon_id:
       description: Taxon ID for the organism (e.g., 7227 for fruit fly, 9606 for human)
       type: int

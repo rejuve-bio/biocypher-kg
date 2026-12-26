@@ -12,6 +12,8 @@ ROWS = [
     ("chrKI270733.1", 9, 39, "URS0000033B5D_9606", "piRNA"),      # unplaced: skipped
     ("chr2", 10, 2000, "URS0002033896_9606", "lncRNA"),
     ("chrHSCHR6_MHC_COX_CTG1", 1, 50, "URS00000ALTONLY_9606", "misc_RNA"),  # only off-primary
+    ("chrCHR_HSCHR6_MHC_COX_CTG1", 1, 50, "URS00000ALTONLY_9606", "misc_RNA"),  # same contig, other name
+    ("chrHSCHR6_MHC_QBL_CTG1", 7, 56, "URS00000ALTONLY_9606", "misc_RNA"),
 ]
 
 
@@ -38,19 +40,29 @@ def _nodes(tmp_path, **kw):
 def test_one_node_per_rna_with_every_locus_and_a_species_id(tmp_path):
     nodes = _nodes(tmp_path)
 
-    assert set(nodes) == {"URS0000033B5D_9606", "URS0002033896_9606"}
+    assert set(nodes) == {"URS0000033B5D_9606", "URS0002033896_9606", "URS00000ALTONLY_9606"}
     pi = nodes["URS0000033B5D_9606"]
     assert (pi["chr"], pi["start"], pi["end"]) == ("chr1", 101, 130)
     assert pi["locations"] == ["chr1_101_130", "chr11_501_530"]
     assert pi["location_count"] == 2
+    assert pi["primary_assembly"] is True
     assert nodes["URS0002033896_9606"]["locations"] == ["chr2_11_2000"]
+
+
+def test_rna_found_only_off_the_primary_assembly_keeps_its_node(tmp_path):
+    alt = _nodes(tmp_path)["URS00000ALTONLY_9606"]
+
+    assert alt["primary_assembly"] is False
+    assert (alt["chr"], alt["start"]) == ("chrHSCHR6_MHC_COX_CTG1", 2)
+    assert alt["locations"] == ["chrHSCHR6_MHC_COX_CTG1_2_50", "chrHSCHR6_MHC_QBL_CTG1_8_56"]
 
 
 def test_off_primary_loci_can_be_kept(tmp_path):
     nodes = _nodes(tmp_path, primary_chromosomes_only=False)
 
     assert nodes["URS0000033B5D_9606"]["location_count"] == 3
-    assert "URS00000ALTONLY_9606" in nodes
+    assert nodes["URS0000033B5D_9606"]["primary_assembly"] is True
+    assert nodes["URS00000ALTONLY_9606"]["primary_assembly"] is False
 
 
 def test_primary_chromosomes_of_each_species():

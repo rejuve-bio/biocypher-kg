@@ -114,34 +114,50 @@ class RNACentralAdapter(Adapter):
         several times with different coordinates, and the database kept only the
         last. Now chr/start/end are the first locus in the file, `locations` lists
         all of them (chr_start_end, 1-based; no ':' because the writers strip text before one as a CURIE prefix) and `location_count` counts them.
-        Loci on alternate haplotypes, patches and unplaced scaffolds are skipped
-        unless primary_chromosomes_only is False.
+        Loci on alternate haplotypes, patches and unplaced scaffolds (off the
+        primary assembly) are left out of the list when the RNA also maps to a
+        primary chromosome, because they are mostly copies of the primary locus
+        and nothing else in the graph uses those contigs. An RNA found only off
+        the primary assembly (MHC haplotypes, rDNA scaffolds...) still gets a node,
+        with those loci and `primary_assembly` False. With
+        primary_chromosomes_only=False every locus is listed.
         """
-        rnas = {}  # id -> [chr, start, end, rna_type, [extra loci]]
+        rnas = {}  # id -> [chr, start, end, rna_type, [extra loci]], primary loci
+        off_primary = {}  # same, for loci off the primary assembly
         with gzip.open(self.filepath, 'rt') as input:
             for line in input:
                 infos = line.split('\t')
                 chr = infos[RNACentralAdapter.INDEX['chr']]
-                if self.primary_chromosomes_only and not is_primary_chromosome(chr):
-                    continue
                 start = int(infos[RNACentralAdapter.INDEX['coord_start']].strip())+1 # +1 since it is 0 indexed coordinate
                 end = int(infos[RNACentralAdapter.INDEX['coord_end']].strip())
                 if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
                     continue
+                primary = is_primary_chromosome(chr)
+                if not primary:
+                    # the BED names each patch/haplotype twice: chrHSCHR6_MHC_COX_CTG1 and chrCHR_HSCHR6_MHC_COX_CTG1
+                    if chr.startswith('chrCHR_'):
+                        chr = 'chr' + chr[len('chrCHR_'):]
+                target = rnas if primary or not self.primary_chromosomes_only else off_primary
                 rna_id = rnacentral_id(infos[RNACentralAdapter.INDEX['id']])
-                entry = rnas.get(rna_id)
+                entry = target.get(rna_id)
                 if entry is None:
-                    rnas[rna_id] = [chr, start, end,
-                                    infos[RNACentralAdapter.INDEX['rna_type']].strip(), None]
+                    target[rna_id] = [chr, start, end,
+                                      infos[RNACentralAdapter.INDEX['rna_type']].strip(), None, primary]
                 elif (chr, start, end) != (entry[0], entry[1], entry[2]):
                     # the same locus can come twice (e.g. one row per strand or exon layout)
                     locus = f'{chr}_{start}_{end}'
+                    entry[5] = entry[5] or primary
                     if entry[4] is None:
                         entry[4] = [locus]
                     elif locus not in entry[4]:
                         entry[4].append(locus)
 
-        for rna_id, (chr, start, end, rna_type, extra) in rnas.items():
+        for rna_id, entry in off_primary.items():
+            if rna_id not in rnas:
+                rnas[rna_id] = entry
+        del off_primary
+
+        for rna_id, (chr, start, end, rna_type, extra, primary) in rnas.items():
             props = {}
             if self.write_properties:
                 props['chr'] = chr
@@ -151,6 +167,7 @@ class RNACentralAdapter(Adapter):
                 props['taxon_id'] = f'{self.taxon_id}'
                 props['locations'] = [f'{chr}_{start}_{end}'] + (extra or [])
                 props['location_count'] = len(props['locations'])
+                props['primary_assembly'] = primary
             if self.add_provenance:
                 props['source'] = self.source
                 props['source_url'] = self.source_url
