@@ -4,6 +4,7 @@ from ncls import NCLS
 from biocypher_metta.adapters import Adapter
 from biocypher_metta.adapters.helpers import check_genomic_location, build_regulatory_region_id
 from biocypher._logger import logger
+from biocypher_metta.adapters.rna_central_adapter import rnacentral_id
 # Example dbVar input file:
 #CHROM	POS	ID	REF	ALT	QUAL	FILTER	INFO
 # 1	10000	nssv16889290	N	<DUP>	.	.	DBVARID=nssv16889290;SVTYPE=DUP;END=52000;SVLEN=42001;EXPERIMENT=1;SAMPLESET=1;REGIONID=nsv6138160;AC=1453;AF=0.241208;AN=6026
@@ -282,9 +283,8 @@ class DBVarVariantAdapter(Adapter):
                     # EPD ID logic: build_regulatory_region_id matches EPDAdapter
                     feat_id = f"EPD:{build_regulatory_region_id(chr, start, end)}"
                 elif label == 'non_coding_rna':
-                    # RNAcentral ID logic: split on underscore.
-                    # Official adapter DOES NOT add RNACENTRAL: prefix in get_nodes
-                    feat_id = row[3].split('_')[0]
+                    # Same id as RNACentralAdapter's nodes: URS…_<taxon>, no prefix
+                    feat_id = rnacentral_id(row[3])
                 else:
                     feat_id = row[3]
 

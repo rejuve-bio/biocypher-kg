@@ -1,6 +1,7 @@
 from collections import defaultdict
 import csv
 import gzip
+import re
 from biocypher_metta.adapters import Adapter
 from biocypher_metta.adapters.helpers import check_genomic_location
 from biocypher_metta.processors import GOSubontologyProcessor
@@ -22,6 +23,28 @@ from biocypher_metta.processors import GOSubontologyProcessor
 
 # ID mappings:
 # https://ftp.ebi.ac.uk/pub/databases/RNAcentral/current_release/id_mapping/database_mappings/
+
+# Chromosomes of the primary assemblies (hsa, mmu, rno, dmel, cel), as RNAcentral names them
+# in its BED files (1-2 digit numbers: dmel names some scaffolds with long numbers).
+# Alternate haplotypes, patches, unplaced/unlocalised scaffolds and the
+# dmel rDNA scaffold do not match.
+PRIMARY_CHROMOSOME = re.compile(
+    r'^chr(\d{1,2}|[XYWZ]|M|MT|MtDNA|mitochondrion_genome|2L|2R|3L|3R|I|II|III|IV|V)$')
+
+
+def is_primary_chromosome(chrom):
+    return bool(PRIMARY_CHROMOSOME.match(chrom))
+
+
+def rnacentral_id(raw_id):
+    """Node id of an RNAcentral ncRNA: the species-specific id URS…_<taxon>.
+
+    The URS part alone names a sequence, not a species' RNA: identical sequences in two
+    species (short piRNAs, conserved snRNAs) would share it, and in a multi-species
+    database their nodes would be merged.
+    """
+    return raw_id.strip()
+
 
 class RNACentralAdapter(Adapter):
     # Coordinate convention of the source file(s); see README 'Genomic coordinates'.
@@ -45,7 +68,7 @@ class RNACentralAdapter(Adapter):
     def __init__(self, filepath, rfam_filepath, write_properties, add_provenance, taxon_id,
                  type=None, label=None,
                  chr=None, start=None, end=None,
-                 go_subontology_processor=None):
+                 go_subontology_processor=None, primary_chromosomes_only=True):
         self.filepath = filepath
         self.rfam_filepath = rfam_filepath
         self.chr = chr
@@ -59,6 +82,7 @@ class RNACentralAdapter(Adapter):
         self.version = '28'
         self.source_url = 'https://rnacentral.org/downloads'
         self.taxon_id = taxon_id
+        self.primary_chromosomes_only = primary_chromosomes_only
 
         self.subontology = None
 
@@ -83,28 +107,71 @@ class RNACentralAdapter(Adapter):
         super(RNACentralAdapter, self).__init__(write_properties, add_provenance)
 
     def get_nodes(self):
+        """One node per ncRNA (URS…_<taxon>), with every locus it maps to.
+
+        The BED has one row per locus, and a third of the human rows repeat an id
+        (multi-copy RNAs: piRNA, rRNA, tRNA...). One node per row gave the same id
+        several times with different coordinates, and the database kept only the
+        last. Now chr/start/end are the first locus in the file, `locations` lists
+        all of them (chr_start_end, 1-based; no ':' because the writers strip text before one as a CURIE prefix) and `location_count` counts them.
+        Loci on alternate haplotypes, patches and unplaced scaffolds (off the
+        primary assembly) are left out of the list when the RNA also maps to a
+        primary chromosome, because they are mostly copies of the primary locus
+        and nothing else in the graph uses those contigs. An RNA found only off
+        the primary assembly (MHC haplotypes, rDNA scaffolds...) still gets a node,
+        with those loci and `primary_assembly` False. With
+        primary_chromosomes_only=False every locus is listed.
+        """
+        rnas = {}  # id -> [chr, start, end, rna_type, [extra loci]], primary loci
+        off_primary = {}  # same, for loci off the primary assembly
         with gzip.open(self.filepath, 'rt') as input:
             for line in input:
                 infos = line.split('\t')
-                #CURIE format for RNAcentral ID
-                rna_id =f"{infos[RNACentralAdapter.INDEX['id']].split('_')[0]}"
                 chr = infos[RNACentralAdapter.INDEX['chr']]
                 start = int(infos[RNACentralAdapter.INDEX['coord_start']].strip())+1 # +1 since it is 0 indexed coordinate
                 end = int(infos[RNACentralAdapter.INDEX['coord_end']].strip())
-                props = {}
-                
-                if check_genomic_location(self.chr, self.start, self.end, chr, start, end):
-                    if self.write_properties:
-                        props['chr'] = chr
-                        props['start'] = start
-                        props['end'] = end
-                        props['rna_type'] = infos[RNACentralAdapter.INDEX['rna_type']].strip()
-                        props['taxon_id'] = f'{self.taxon_id}'
-                    if self.add_provenance:
-                        props['source'] = self.source
-                        props['source_url'] = self.source_url
-                    
-                    yield rna_id, self.label, props
+                if not check_genomic_location(self.chr, self.start, self.end, chr, start, end):
+                    continue
+                primary = is_primary_chromosome(chr)
+                if not primary:
+                    # the BED names each patch/haplotype twice: chrHSCHR6_MHC_COX_CTG1 and chrCHR_HSCHR6_MHC_COX_CTG1
+                    if chr.startswith('chrCHR_'):
+                        chr = 'chr' + chr[len('chrCHR_'):]
+                target = rnas if primary or not self.primary_chromosomes_only else off_primary
+                rna_id = rnacentral_id(infos[RNACentralAdapter.INDEX['id']])
+                entry = target.get(rna_id)
+                if entry is None:
+                    target[rna_id] = [chr, start, end,
+                                      infos[RNACentralAdapter.INDEX['rna_type']].strip(), None, primary]
+                elif (chr, start, end) != (entry[0], entry[1], entry[2]):
+                    # the same locus can come twice (e.g. one row per strand or exon layout)
+                    locus = f'{chr}_{start}_{end}'
+                    entry[5] = entry[5] or primary
+                    if entry[4] is None:
+                        entry[4] = [locus]
+                    elif locus not in entry[4]:
+                        entry[4].append(locus)
+
+        for rna_id, entry in off_primary.items():
+            if rna_id not in rnas:
+                rnas[rna_id] = entry
+        del off_primary
+
+        for rna_id, (chr, start, end, rna_type, extra, primary) in rnas.items():
+            props = {}
+            if self.write_properties:
+                props['chr'] = chr
+                props['start'] = start
+                props['end'] = end
+                props['rna_type'] = rna_type
+                props['taxon_id'] = f'{self.taxon_id}'
+                props['locations'] = [f'{chr}_{start}_{end}'] + (extra or [])
+                props['location_count'] = len(props['locations'])
+                props['primary_assembly'] = primary
+            if self.add_provenance:
+                props['source'] = self.source
+                props['source_url'] = self.source_url
+            yield rna_id, self.label, props
 
     def get_edges(self):
         with gzip.open(self.rfam_filepath, 'rt') as input:
@@ -115,7 +182,7 @@ class RNACentralAdapter(Adapter):
                 if not rna_id.endswith(f'_{self.taxon_id}'):
                     continue
                 #CURIE format for RNAcentral ID
-                rna_id =f"RNACENTRAL:{rna_id.split('_')[0]}"
+                rna_id = f"RNACENTRAL:{rnacentral_id(rna_id)}"
 
                 # Skip if subontology doesn't match
                 if self.subontology and self.subontology_mapping:
