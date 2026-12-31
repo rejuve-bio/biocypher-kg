@@ -1917,7 +1917,7 @@ uniprot_dbxref_bgee_gene:
       label: protein_has_xref_gene
       dbxref: BGEE
       taxon_id: 9606
-  outdir: uniprot/has_xref
+  outdir: uniprot/has_xref/bgee_gene
   nodes: False
   edges: True
 
@@ -1956,7 +1956,7 @@ uniprot_dbxref_ensembl_protein:
       label: protein_has_xref_protein
       dbxref: ENSEMBL
       taxon_id: 9606
-  outdir: uniprot/has_xref
+  outdir: uniprot/has_xref/ensembl_protein
   nodes: False
   edges: True
 
@@ -2021,7 +2021,7 @@ uniprot_has_xref_catalytic_activity:
       label: protein_has_xref_catalytic_activity
       taxon_id: 9606
       dbxref: CHEBI
-  outdir: uniprot/has_xref
+  outdir: uniprot/has_xref/catalytic_activity
   nodes: False
   edges: True
 
@@ -2034,7 +2034,7 @@ uniprot_has_xref_cofactor:
       label: protein_has_xref_cofactor
       taxon_id: 9606
       dbxref: CHEBI
-  outdir: uniprot/has_xref
+  outdir: uniprot/has_xref/cofactor
   nodes: False
   edges: True
 
