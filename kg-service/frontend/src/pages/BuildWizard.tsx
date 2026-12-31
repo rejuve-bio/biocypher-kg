@@ -615,6 +615,31 @@ export default function BuildWizard() {
     }
   }
 
+  async function onValidateAndBuild() {
+    setValidating(true);
+    setValidation(null);
+    try {
+      const result = await api.validate(buildRequest());
+      setValidation(result);
+      const missingFiles = Object.keys(result.missing_paths ?? {}).length;
+      if (!result.valid) {
+        status({
+          text: `invalid · ${result.static_errors[0] ?? `${missingFiles} adapter(s) missing input files`}`,
+          tone: "err",
+        });
+        showBuildCard();
+        return;
+      }
+      status({ text: "valid · launching build…", tone: "ok" });
+      setValidating(false);
+      await onBuild();
+    } catch (e) {
+      setLoadError(String(e));
+    } finally {
+      setValidating(false);
+    }
+  }
+
   // Size: Percent needs every chosen adapter's full size; the preview shows what
   // this build will write, from the known sizes and the chosen limit.
   const chosenAdapters = isAll ? [] : Array.from(selected);
@@ -1096,6 +1121,10 @@ export default function BuildWizard() {
           check to include · click for its node and edge types
         </p>
         <div className="row" style={{ marginBottom: 12 }}>
+          <button onClick={() => setSelected(new Set(adapters.map((a) => a.name)))}>
+            Select All
+          </button>
+          <button onClick={() => setSelected(new Set())}>Unselect all</button>
           <input
             type="text"
             value={adapterFilter}
@@ -1103,10 +1132,6 @@ export default function BuildWizard() {
             placeholder="filter sources"
             style={{ flex: 1, minWidth: 200 }}
           />
-          <button onClick={() => setSelected(new Set(adapters.map((a) => a.name)))}>
-            All sources
-          </button>
-          <button onClick={() => setSelected(new Set())}>Clear</button>
         </div>
         {!selDataset && (
           <div className="alert warn">
@@ -1421,6 +1446,18 @@ export default function BuildWizard() {
           </button>
           <button
             className="primary"
+            onClick={onValidateAndBuild}
+            disabled={!canValidate || !canLaunch}
+            title="Validate configuration and launch build if valid"
+          >
+            {validating
+              ? "Validating…"
+              : submitting
+                ? "Launching…"
+                : "Validate & Build"}
+          </button>
+          <button
+            className="secondary"
             onClick={onBuild}
             disabled={!canLaunch}
             title={`Launch build (${MOD}+Enter)`}
