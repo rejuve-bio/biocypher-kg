@@ -103,7 +103,7 @@ dependencies = [
     "typer==0.27.3",
     "typing-extensions==4.15.0",
     "tzdata==2026.6",
-    "urllib3==2.8.0",
+    "urllib3==2.8.1",
     "uvicorn[standard]>=0.50.1",
     "wcwidth==0.9.1",
     "yoyo-migrations==9.0.0",

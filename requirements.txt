@@ -440,7 +440,7 @@ tzdata==2026.6
     #   tzlocal
 tzlocal==5.4.4
     # via apscheduler
-urllib3==2.8.0
+urllib3==2.8.1
     # via
     #   biocypher-metta
     #   liftover
