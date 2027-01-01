@@ -412,7 +412,7 @@ treelib==1.6.4
     #   biocypher-metta
 typer==0.27.3
     # via biocypher-metta
-typing-extensions==4.15.0
+typing-extensions==4.16.0
     # via
     #   anyio
     #   biocommons-seqrepo
