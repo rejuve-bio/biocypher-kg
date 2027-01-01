@@ -330,7 +330,7 @@ pytz==2026.6
     #   biocypher-metta
     #   neo4j
     #   pandas
-pyyaml==6.0.3
+pyyaml==6.0.5
     # via
     #   biocypher
     #   biocypher-metta
