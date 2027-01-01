@@ -101,7 +101,7 @@ dependencies = [
     "traitlets==5.16.1",
     "treelib==1.6.4",
     "typer==0.27.3",
-    "typing-extensions==4.15.0",
+    "typing-extensions==4.16.0",
     "tzdata==2026.6",
     "urllib3==2.8.0",
     "uvicorn[standard]>=0.50.1",
