@@ -231,7 +231,7 @@ pexpect==4.9.0
     # via
     #   biocypher-metta
     #   ipython
-platformdirs==4.5.0
+platformdirs==4.12.4
     # via
     #   biocypher-metta
     #   liftover
